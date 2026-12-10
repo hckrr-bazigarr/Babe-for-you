@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>FarJana - Starry Sky &amp; Blossom Reveal</title>
   <style>
-    /* Full-viewport base styles with zero external dependencies */
+    /* Self-contained styles with zero external CDN or webfont dependencies */
     *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
@@ -24,7 +24,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
 
-    /* Interactive night sky canvas */
+    /* Full-screen night sky and animation canvas */
     #skyCanvas {
       position: fixed;
       inset: 0;
@@ -35,8 +35,8 @@
       touch-action: none;
     }
 
-    /* Terminal intro overlay (~0s to ~2.8s + tap-to-skip) */
-    #terminalScreen {
+    /* Fast macOS terminal overlay (~2.8s wall-clock + tap anywhere to skip) */
+    #terminalOverlay {
       position: fixed;
       inset: 0;
       z-index: 20;
@@ -44,28 +44,28 @@
       align-items: center;
       justify-content: center;
       padding: 16px;
-      background: radial-gradient(circle at 50% 42%, #111836 0%, #060918 78%);
+      background: radial-gradient(circle at 50% 42%, #121c3f 0%, #060918 78%);
       opacity: 1;
-      transition: opacity 0.4s ease;
+      transition: opacity 0.42s ease;
       cursor: pointer;
     }
 
-    #terminalScreen.hidden-fade {
+    #terminalOverlay.dismissed {
       opacity: 0;
       pointer-events: none;
     }
 
-    .term-card {
+    .terminal-window {
       width: 100%;
       max-width: 520px;
-      background: rgba(13, 18, 34, 0.96);
+      background: rgba(13, 19, 38, 0.96);
       border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 14px;
-      box-shadow: 0 22px 58px rgba(0, 0, 0, 0.82);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
       overflow: hidden;
     }
 
-    .term-bar {
+    .terminal-header {
       display: flex;
       align-items: center;
       gap: 7px;
@@ -74,18 +74,18 @@
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
 
-    .dot {
+    .win-btn {
       width: 11px;
       height: 11px;
       border-radius: 50%;
       display: inline-block;
     }
 
-    .dot-red { background: #ff5f56; }
-    .dot-yellow { background: #ffbd2e; }
-    .dot-green { background: #27c93f; }
+    .win-red { background: #ff5f56; }
+    .win-yellow { background: #ffbd2e; }
+    .win-green { background: #27c93f; }
 
-    .term-title {
+    .terminal-title {
       margin-left: 6px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 12px;
@@ -95,7 +95,7 @@
       text-overflow: ellipsis;
     }
 
-    .term-content {
+    .terminal-body {
       padding: 18px 16px 20px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 13.5px;
@@ -103,12 +103,12 @@
       color: #e2e8f0;
     }
 
-    .prompt-user {
+    .prompt-label {
       color: #38bdf8;
       font-weight: 600;
     }
 
-    .term-line {
+    .log-line {
       margin-top: 6px;
       color: #cbd5e1;
       opacity: 0;
@@ -116,12 +116,12 @@
       transition: opacity 0.22s ease, transform 0.22s ease;
     }
 
-    .term-line.visible {
+    .log-line.shown {
       opacity: 1;
       transform: translateY(0);
     }
 
-    .term-highlight {
+    .hero-2am-line {
       margin-top: 10px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       font-size: 24px;
@@ -133,17 +133,17 @@
       transition: opacity 0.28s ease, transform 0.28s ease;
     }
 
-    .term-highlight.visible {
+    .hero-2am-line.shown {
       opacity: 1;
       transform: translateY(0);
     }
 
-    .ok-tag {
+    .status-ok {
       color: #4ade80;
       font-weight: 600;
     }
 
-    .cursor-bar {
+    .block-cursor {
       display: inline-block;
       width: 8px;
       height: 15px;
@@ -157,8 +157,8 @@
       to { visibility: hidden; }
     }
 
-    /* Single top-right replay button */
-    #replayButton {
+    /* Single top-right replay control */
+    #replayBtn {
       position: fixed;
       top: 16px;
       right: 16px;
@@ -166,8 +166,8 @@
       width: 40px;
       height: 40px;
       border-radius: 9999px;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      background: rgba(18, 25, 52, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(18, 25, 52, 0.74);
       color: #ffffff;
       display: flex;
       align-items: center;
@@ -176,17 +176,17 @@
       transition: transform 0.2s ease, background-color 0.2s ease;
     }
 
-    #replayButton:hover {
-      background: rgba(37, 50, 96, 0.9);
+    #replayBtn:hover {
+      background: rgba(37, 52, 102, 0.92);
       transform: scale(1.06);
     }
 
-    #replayButton:active {
+    #replayBtn:active {
       transform: scale(0.94);
     }
 
-    /* Subtle touch hint badge */
-    #touchHint {
+    /* Gentle touch interaction hint */
+    #touchHintPill {
       position: fixed;
       bottom: 18px;
       left: 50%;
@@ -197,14 +197,14 @@
       border-radius: 9999px;
       font-size: 12px;
       color: rgba(255, 255, 255, 0.92);
-      background: rgba(17, 24, 51, 0.78);
+      background: rgba(17, 24, 51, 0.82);
       border: 1px solid rgba(255, 255, 255, 0.16);
       white-space: nowrap;
       opacity: 0;
       transition: opacity 0.35s ease, transform 0.35s ease;
     }
 
-    #touchHint.show {
+    #touchHintPill.visible {
       opacity: 1;
       transform: translate(-50%, 0);
     }
@@ -212,333 +212,341 @@
 </head>
 <body>
 
-  <!-- Terminal Intro (~0s to ~2.8s + tap anywhere to skip) -->
-  <div id="terminalScreen" role="dialog" aria-label="Terminal intro">
-    <div class="term-card">
-      <div class="term-bar">
-        <span class="dot dot-red"></span>
-        <span class="dot dot-yellow"></span>
-        <span class="dot dot-green"></span>
-        <span class="term-title">BAZI@arr@Heart — farjana_sky.sh</span>
+  <!-- Fast Terminal Intro (~2.8s wall-clock + tap anywhere to skip) -->
+  <div id="terminalOverlay" role="dialog" aria-label="Terminal intro">
+    <div class="terminal-window">
+      <div class="terminal-header">
+        <span class="win-btn win-red"></span>
+        <span class="win-btn win-yellow"></span>
+        <span class="win-btn win-green"></span>
+        <span class="terminal-title">BAZI@arr@Heart — render_bouu_jaaan.sh</span>
       </div>
-      <div class="term-content">
+      <div class="terminal-body">
         <div>
-          <span class="prompt-user">BAZI@arr@Heart:~$</span>
-          <span id="typedCmd"></span><span class="cursor-bar"></span>
+          <span class="prompt-label">BAZI@arr@Heart:~$</span>
+          <span id="cmdTextSpan"></span><span class="block-cursor"></span>
         </div>
-        <div id="termLine1" class="term-line">Loading midnight stars &amp; clouds... <span class="ok-tag">ok</span></div>
-        <div id="termLine2" class="term-line">Blending portrait &amp; blossoms... <span class="ok-tag">ok</span></div>
-        <div id="termLine3" class="term-highlight">My brain at 2am.</div>
+        <div id="termStep1" class="log-line">Loading starry sky, clouds &amp; blossoms... <span class="status-ok">ok</span></div>
+        <div id="termStep2" class="log-line">Preparing FarJana portrait &amp; stars... <span class="status-ok">ready</span></div>
+        <div id="termStep3" class="hero-2am-line">My brain at 2am.</div>
       </div>
     </div>
   </div>
 
-  <!-- Starry Sky & Blossom Reveal Canvas -->
+  <!-- Interactive Starry Sky & Blossom Animation Canvas -->
   <canvas id="skyCanvas"></canvas>
 
-  <!-- Single Top-Right Replay Button -->
-  <button id="replayButton" type="button" aria-label="Replay animation" title="Replay">
+  <!-- Only Replay Button in Top-Right -->
+  <button id="replayBtn" type="button" aria-label="Replay animation" title="Replay">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
       <path d="M3 3v5h5"></path>
     </svg>
   </button>
 
-  <!-- Subtle Touch Hint -->
-  <div id="touchHint">Touch or move across the sky ✨</div>
+  <!-- Touch Hint -->
+  <div id="touchHintPill">Touch or move across the sky ✨</div>
 
   <script>
     (function () {
       'use strict';
 
-      const NAME_TEXT = 'FarJana';
-      const ROMANTIC_LINES = [
+      const TARGET_NAME = 'FarJana';
+      const ROMANTIC_MESSAGES = [
         'I love my Bouu Jaaan ~',
         'Love u soo much 😘',
         'Umaaaaaaahhhhhhh myy maam 🫀😘'
       ];
-      const CMD_TEXT = 'python3 farjana_sky.py';
-      const PHOTO_PATH = './1000100457.jpg';
+      const TERMINAL_CMD = 'python render_memory.py';
+      const PHOTO_SRC = './1000100457.jpg';
 
-      // Wall-clock relative offsets (ms from cycleStartEpoch)
-      const CYCLE = {
+      // Wall-clock schedule (milliseconds since cycleStartTime)
+      const TIMELINE = {
         terminalEndMs: 2800,
         portraitStartMs: 2850,
-        portraitDurationMs: 1350,
-        nameStartMs: 3850,
-        nameDurationMs: 1950,
-        noteStartMs: 5850,
+        portraitDurationMs: 1450,
+        nameStartMs: 3950,
+        nameDurationMs: 2050,
+        notesStartMs: 6050,
         noteStaggerMs: 950,
-        noteLineDurationMs: 1050
+        noteRevealMs: 1050
       };
 
-      const terminalScreen = document.getElementById('terminalScreen');
-      const typedCmd = document.getElementById('typedCmd');
-      const termLine1 = document.getElementById('termLine1');
-      const termLine2 = document.getElementById('termLine2');
-      const termLine3 = document.getElementById('termLine3');
-      const replayButton = document.getElementById('replayButton');
-      const touchHint = document.getElementById('touchHint');
+      // DOM references
+      const terminalOverlay = document.getElementById('terminalOverlay');
+      const cmdTextSpan = document.getElementById('cmdTextSpan');
+      const termStep1 = document.getElementById('termStep1');
+      const termStep2 = document.getElementById('termStep2');
+      const termStep3 = document.getElementById('termStep3');
+      const replayBtn = document.getElementById('replayBtn');
+      const touchHintPill = document.getElementById('touchHintPill');
 
-      const canvas = document.getElementById('skyCanvas');
-      const ctx = canvas.getContext('2d');
+      const skyCanvas = document.getElementById('skyCanvas');
+      const ctx = skyCanvas.getContext('2d');
 
-      const portraitBuf = document.createElement('canvas');
-      const portraitBufCtx = portraitBuf.getContext('2d');
+      // Offscreen buffers for clean compositing
+      const portraitCanvas = document.createElement('canvas');
+      const portraitCtx = portraitCanvas.getContext('2d');
 
-      const nameBuf = document.createElement('canvas');
-      const nameBufCtx = nameBuf.getContext('2d');
+      const nameCanvas = document.createElement('canvas');
+      const nameCtx = nameCanvas.getContext('2d');
 
-      const noteBuf = document.createElement('canvas');
-      const noteBufCtx = noteBuf.getContext('2d');
+      const notesCanvas = document.createElement('canvas');
+      const notesCtx = notesCanvas.getContext('2d');
 
-      let width = 360;
-      let height = 640;
-      let dpr = 1;
-      let portraitRect = { x: 0, y: 0, w: 200, h: 224 };
+      const measureCanvas = document.createElement('canvas');
+      const measureCtx = measureCanvas.getContext('2d');
 
+      // Viewport & layout state
+      let viewW = 360;
+      let viewH = 640;
+      let pixelRatio = 1;
+      let portraitBox = { x: 0, y: 0, w: 200, h: 232 };
+
+      // Scene entities
       let stars = [];
-      let upperClouds = [];
-      let lowerClouds = [];
+      let skyClouds = [];
+      let horizonClouds = [];
       let blossoms = [];
       let sparkles = [];
 
-      let photoImg = null;
-      let photoLoaded = false;
+      // Local portrait state
+      let loadedPhoto = null;
+      let isPhotoReady = false;
 
-      let cycleStartEpoch = Date.now();
-      let lastFrameEpoch = Date.now();
-      let terminalDismissed = false;
-      let hintTriggered = false;
-      let scheduledTimers = [];
+      // Timing & lifecycle state
+      let cycleStartTime = Date.now();
+      let prevFrameTime = Date.now();
+      let terminalFinished = false;
+      let hintShownOnce = false;
+      let timers = [];
 
-      function clamp(val, min, max) {
-        return Math.max(min, Math.min(max, val));
+      function clampNum(value, minVal, maxVal) {
+        return Math.max(minVal, Math.min(maxVal, value));
       }
 
       function easeOutCubic(t) {
-        const c = clamp(t, 0, 1);
+        const c = clampNum(t, 0, 1);
         return 1 - Math.pow(1 - c, 3);
       }
 
-      function clearScheduledTimers() {
-        for (let i = 0; i < scheduledTimers.length; i++) {
-          clearTimeout(scheduledTimers[i]);
+      function clearAllTimers() {
+        for (let i = 0; i < timers.length; i++) {
+          clearTimeout(timers[i]);
         }
-        scheduledTimers = [];
+        timers = [];
       }
 
-      function addTimer(fn, delayMs) {
+      function scheduleTimer(callback, delayMs) {
         const id = setTimeout(function () {
           try {
-            fn();
+            callback();
           } catch (_e) {
-            // Safe timer guard
+            // Prevent timer errors from halting execution
           }
         }, Math.max(0, delayMs));
-        scheduledTimers.push(id);
+        timers.push(id);
         return id;
       }
 
-      function triggerTouchHint() {
-        if (hintTriggered) return;
-        hintTriggered = true;
-        touchHint.classList.add('show');
-        addTimer(function () {
-          touchHint.classList.remove('show');
+      function showTouchHintOnce() {
+        if (hintShownOnce) return;
+        hintShownOnce = true;
+        touchHintPill.classList.add('visible');
+        scheduleTimer(function () {
+          touchHintPill.classList.remove('visible');
         }, 2800);
       }
 
-      function dismissTerminalImmediately() {
-        if (terminalDismissed) return;
-        terminalDismissed = true;
-        terminalScreen.classList.add('hidden-fade');
+      function finishTerminalNow() {
+        if (terminalFinished) return;
+        terminalFinished = true;
+        terminalOverlay.classList.add('dismissed');
 
-        const elapsed = Date.now() - cycleStartEpoch;
-        if (elapsed < CYCLE.portraitStartMs) {
-          cycleStartEpoch = Date.now() - CYCLE.portraitStartMs;
+        const elapsed = Date.now() - cycleStartTime;
+        if (elapsed < TIMELINE.portraitStartMs) {
+          cycleStartTime = Date.now() - TIMELINE.portraitStartMs;
         }
 
-        addTimer(function () {
-          terminalScreen.style.display = 'none';
-        }, 420);
+        scheduleTimer(function () {
+          terminalOverlay.style.display = 'none';
+        }, 440);
       }
 
-      function startTerminalSequence() {
-        clearScheduledTimers();
-        terminalDismissed = false;
-        typedCmd.textContent = '';
-        termLine1.classList.remove('visible');
-        termLine2.classList.remove('visible');
-        termLine3.classList.remove('visible');
-        terminalScreen.style.display = 'flex';
-        terminalScreen.classList.remove('hidden-fade');
+      function startTerminalIntro() {
+        clearAllTimers();
+        terminalFinished = false;
+        cmdTextSpan.textContent = '';
+        termStep1.classList.remove('shown');
+        termStep2.classList.remove('shown');
+        termStep3.classList.remove('shown');
+        terminalOverlay.style.display = 'flex';
+        terminalOverlay.classList.remove('dismissed');
 
-        for (let i = 1; i <= CMD_TEXT.length; i++) {
-          (function (len) {
-            addTimer(function () {
-              if (!terminalDismissed) {
-                typedCmd.textContent = CMD_TEXT.slice(0, len);
+        for (let i = 1; i <= TERMINAL_CMD.length; i++) {
+          (function (count) {
+            scheduleTimer(function () {
+              if (!terminalFinished) {
+                cmdTextSpan.textContent = TERMINAL_CMD.slice(0, count);
               }
-            }, len * 38);
+            }, count * 34);
           })(i);
         }
 
-        addTimer(function () {
-          if (!terminalDismissed) termLine1.classList.add('visible');
-        }, 900);
+        scheduleTimer(function () {
+          if (!terminalFinished) termStep1.classList.add('shown');
+        }, 850);
 
-        addTimer(function () {
-          if (!terminalDismissed) termLine2.classList.add('visible');
-        }, 1450);
+        scheduleTimer(function () {
+          if (!terminalFinished) termStep2.classList.add('shown');
+        }, 1400);
 
-        addTimer(function () {
-          if (!terminalDismissed) termLine3.classList.add('visible');
-        }, 1950);
+        scheduleTimer(function () {
+          if (!terminalFinished) termStep3.classList.add('shown');
+        }, 1900);
 
-        // Guaranteed wall-clock transition at ~2800ms
-        addTimer(function () {
-          dismissTerminalImmediately();
-        }, CYCLE.terminalEndMs);
+        // Hard wall-clock transition at ~2800ms
+        scheduleTimer(function () {
+          finishTerminalNow();
+        }, TIMELINE.terminalEndMs);
       }
 
-      function computePortraitRect() {
-        const pw = clamp(Math.min(width * 0.54, height * 0.27), 140, 270);
-        const ph = pw * 1.12;
-        const px = width * 0.5 - pw * 0.5;
-        const py = clamp(height * 0.085, 28, height * 0.13);
-        portraitRect = { x: px, y: py, w: pw, h: ph };
+      function updatePortraitLayout() {
+        const pw = clampNum(Math.min(viewW * 0.54, viewH * 0.25), 148, 250);
+        const ph = pw * 1.16;
+        const px = viewW * 0.5 - pw * 0.5;
+        const py = clampNum(viewH * 0.072, 22, viewH * 0.105);
+        portraitBox = { x: px, y: py, w: pw, h: ph };
       }
 
-      function spawnBlossom(x, y, randomAlpha) {
-        const isPink = Math.random() > 0.3;
+      function addAmbientBlossom(x, y, randomAlpha) {
         blossoms.push({
           x: x,
           y: y,
           vx: (Math.random() - 0.5) * 0.45,
-          vy: -0.25 - Math.random() * 0.5,
-          size: 4.2 + Math.random() * 4.2,
-          rot: Math.random() * Math.PI * 2,
-          vRot: (Math.random() - 0.5) * 0.04,
-          alpha: randomAlpha ? (0.25 + Math.random() * 0.6) : 0.92,
-          decay: 0.004 + Math.random() * 0.004,
-          isPink: isPink
+          vy: -0.25 - Math.random() * 0.48,
+          radius: 4.2 + Math.random() * 4.0,
+          angle: Math.random() * Math.PI * 2,
+          vAngle: (Math.random() - 0.5) * 0.04,
+          alpha: randomAlpha ? (0.25 + Math.random() * 0.58) : 0.92,
+          fadeRate: 0.004 + Math.random() * 0.004,
+          pinkPetal: Math.random() > 0.32
         });
       }
 
-      function spawnSparkle(x, y, vx, vy, isFlower) {
+      function addSparkle(x, y, vx, vy, asBlossom) {
         sparkles.push({
           x: x,
           y: y,
           vx: vx,
           vy: vy,
-          size: isFlower ? (4.0 + Math.random() * 3.2) : (1.6 + Math.random() * 1.8),
-          rot: Math.random() * Math.PI * 2,
-          vRot: (Math.random() - 0.5) * 0.08,
+          size: asBlossom ? (4.2 + Math.random() * 3.0) : (1.6 + Math.random() * 1.8),
+          angle: Math.random() * Math.PI * 2,
+          vAngle: (Math.random() - 0.5) * 0.08,
           alpha: 0.96,
-          decay: 0.016 + Math.random() * 0.01,
-          isFlower: isFlower,
-          isPink: Math.random() > 0.35
+          fadeRate: 0.015 + Math.random() * 0.01,
+          asBlossom: asBlossom,
+          pinkPetal: Math.random() > 0.35
         });
       }
 
-      function initSkyObjects() {
+      function populateSkyAndClouds() {
         stars = [];
-        const starCount = clamp(Math.round((width * height) / 4200), 90, 200);
-        for (let i = 0; i < starCount; i++) {
+        const totalStars = clampNum(Math.round((viewW * viewH) / 4200), 90, 200);
+        for (let i = 0; i < totalStars; i++) {
           stars.push({
-            x: Math.random() * width,
-            y: Math.random() * height * 0.88,
-            r: 0.7 + Math.random() * 1.8,
+            x: Math.random() * viewW,
+            y: Math.random() * viewH * 0.88,
+            r: 0.7 + Math.random() * 1.75,
             phase: Math.random() * Math.PI * 2,
-            speed: 0.0016 + Math.random() * 0.003,
-            tint: i % 6 === 0 ? '#ffd6ee' : (i % 5 === 0 ? '#ffe8b5' : '#ffffff')
+            twinkleSpeed: 0.0016 + Math.random() * 0.003,
+            color: i % 6 === 0 ? '#ffd8ef' : (i % 5 === 0 ? '#ffe9b8' : '#ffffff')
           });
         }
 
-        upperClouds = [];
+        skyClouds = [];
         for (let c = 0; c < 7; c++) {
-          upperClouds.push({
-            x: (c / 6) * width + (Math.random() - 0.5) * 70,
-            y: height * (0.09 + (c % 3) * 0.1),
-            rx: width * (0.16 + Math.random() * 0.09),
-            ry: height * (0.03 + Math.random() * 0.02),
-            drift: (Math.random() - 0.5) * 0.16,
+          skyClouds.push({
+            x: (c / 6) * viewW + (Math.random() - 0.5) * 70,
+            y: viewH * (0.09 + (c % 3) * 0.1),
+            rx: viewW * (0.16 + Math.random() * 0.09),
+            ry: viewH * (0.03 + Math.random() * 0.02),
+            vx: (Math.random() - 0.5) * 0.16,
             alpha: 0.07 + Math.random() * 0.06
           });
         }
 
-        lowerClouds = [];
-        const baseY = height * 0.86;
-        for (let b = 0; b < 18; b++) {
-          lowerClouds.push({
-            x: ((b + 0.5) / 18) * width + (Math.random() - 0.5) * 28,
-            y: baseY + Math.sin(b * 1.3) * 12 + (Math.random() - 0.5) * 10,
-            rx: width * (0.09 + Math.random() * 0.06),
-            ry: height * (0.05 + Math.random() * 0.04),
-            drift: (Math.random() - 0.5) * 0.2,
+        horizonClouds = [];
+        const baseHorizonY = viewH * 0.87;
+        for (let h = 0; h < 18; h++) {
+          horizonClouds.push({
+            x: ((h + 0.5) / 18) * viewW + (Math.random() - 0.5) * 28,
+            y: baseHorizonY + Math.sin(h * 1.3) * 11 + (Math.random() - 0.5) * 9,
+            rx: viewW * (0.095 + Math.random() * 0.055),
+            ry: viewH * (0.048 + Math.random() * 0.035),
+            vx: (Math.random() - 0.5) * 0.2,
             alpha: 0.24 + Math.random() * 0.14
           });
         }
 
         blossoms = [];
-        for (let k = 0; k < 26; k++) {
-          spawnBlossom(
-            portraitRect.x + Math.random() * portraitRect.w,
-            portraitRect.y + Math.random() * portraitRect.h,
+        for (let k = 0; k < 24; k++) {
+          addAmbientBlossom(
+            portraitBox.x + Math.random() * portraitBox.w,
+            portraitBox.y + Math.random() * portraitBox.h,
             true
           );
         }
       }
 
-      function resizeCanvas() {
+      function handleResize() {
         try {
-          width = Math.max(320, window.innerWidth || 360);
-          height = Math.max(480, window.innerHeight || 640);
-          dpr = clamp(window.devicePixelRatio || 1, 1, 2);
+          viewW = Math.max(320, window.innerWidth || 360);
+          viewH = Math.max(480, window.innerHeight || 640);
+          pixelRatio = clampNum(window.devicePixelRatio || 1, 1, 2);
 
-          canvas.width = Math.round(width * dpr);
-          canvas.height = Math.round(height * dpr);
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          skyCanvas.width = Math.round(viewW * pixelRatio);
+          skyCanvas.height = Math.round(viewH * pixelRatio);
+          ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
 
-          computePortraitRect();
-          initSkyObjects();
+          updatePortraitLayout();
+          populateSkyAndClouds();
         } catch (_e) {
-          // Safe resize fallback
+          // Safe resize guard
         }
       }
 
-      function loadPhoto() {
+      function beginPhotoLoad() {
         try {
           const img = new Image();
           img.onload = function () {
-            photoImg = img;
-            photoLoaded = true;
+            loadedPhoto = img;
+            isPhotoReady = true;
           };
           img.onerror = function () {
-            photoImg = null;
-            photoLoaded = false;
+            loadedPhoto = null;
+            isPhotoReady = false;
           };
-          img.src = PHOTO_PATH;
+          img.src = PHOTO_SRC;
         } catch (_e) {
-          photoImg = null;
-          photoLoaded = false;
+          loadedPhoto = null;
+          isPhotoReady = false;
         }
       }
 
-      function drawBlossom(x, y, radius, angle, fillMain, glowColor, alpha) {
+      function drawFivePetalBlossom(x, y, radius, rotation, petalFill, glowColor, alpha) {
         if (alpha <= 0.01) return;
         ctx.save();
         ctx.translate(x, y);
-        ctx.rotate(angle);
-        ctx.globalAlpha = clamp(alpha, 0, 1);
+        ctx.rotate(rotation);
+        ctx.globalAlpha = clampNum(alpha, 0, 1);
         ctx.shadowColor = glowColor;
         ctx.shadowBlur = radius * 1.8;
 
         for (let p = 0; p < 5; p++) {
           ctx.save();
           ctx.rotate((p * Math.PI * 2) / 5);
-          ctx.fillStyle = fillMain;
+          ctx.fillStyle = petalFill;
           ctx.beginPath();
           ctx.ellipse(0, -radius * 0.58, radius * 0.34, radius * 0.62, 0, 0, Math.PI * 2);
           ctx.fill();
@@ -552,32 +560,32 @@
         ctx.restore();
       }
 
-      function drawSkyAndUpperClouds(nowMs) {
-        const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
-        skyGrad.addColorStop(0.0, '#070b1e');
-        skyGrad.addColorStop(0.52, '#131d47');
-        skyGrad.addColorStop(0.86, '#273873');
-        skyGrad.addColorStop(1.0, '#3b4e94');
-        ctx.fillStyle = skyGrad;
-        ctx.fillRect(0, 0, width, height);
+      function drawNightSkyAndUpperClouds(nowMs) {
+        const skyGradient = ctx.createLinearGradient(0, 0, 0, viewH);
+        skyGradient.addColorStop(0.0, '#060a1c');
+        skyGradient.addColorStop(0.52, '#121c45');
+        skyGradient.addColorStop(0.86, '#263772');
+        skyGradient.addColorStop(1.0, '#3a4d92');
+        ctx.fillStyle = skyGradient;
+        ctx.fillRect(0, 0, viewW, viewH);
 
         for (let i = 0; i < stars.length; i++) {
-          const s = stars[i];
-          const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(nowMs * s.speed + s.phase));
+          const st = stars[i];
+          const alpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(nowMs * st.twinkleSpeed + st.phase));
           ctx.save();
-          ctx.globalAlpha = twinkle;
-          ctx.fillStyle = s.tint;
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = st.color;
           ctx.beginPath();
-          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
         }
 
-        for (let c = 0; c < upperClouds.length; c++) {
-          const cl = upperClouds[c];
-          cl.x += cl.drift;
-          if (cl.x - cl.rx > width + 60) cl.x = -cl.rx - 40;
-          if (cl.x + cl.rx < -60) cl.x = width + cl.rx + 40;
+        for (let c = 0; c < skyClouds.length; c++) {
+          const cl = skyClouds[c];
+          cl.x += cl.vx;
+          if (cl.x - cl.rx > viewW + 60) cl.x = -cl.rx - 40;
+          if (cl.x + cl.rx < -60) cl.x = viewW + cl.rx + 40;
 
           const grad = ctx.createRadialGradient(cl.x, cl.y, cl.ry * 0.1, cl.x, cl.y, cl.rx);
           grad.addColorStop(0, 'rgba(176, 198, 255, ' + cl.alpha + ')');
@@ -589,110 +597,140 @@
         }
       }
 
-      function drawFeatheredPortrait(elapsedMs) {
-        if (elapsedMs < CYCLE.portraitStartMs) return;
+      /**
+       * Aspect-ratio-safe full portrait reveal with golden-pink flower-cluster coalesce,
+       * wide soft feathering, and artistic silhouette fallback
+       */
+      function drawPortraitWithBlossomEntrance(elapsedMs) {
+        if (elapsedMs < TIMELINE.portraitStartMs) return;
 
-        const revealT = easeOutCubic((elapsedMs - CYCLE.portraitStartMs) / CYCLE.portraitDurationMs);
-        if (revealT <= 0.01) return;
+        const rawProgress = clampNum((elapsedMs - TIMELINE.portraitStartMs) / TIMELINE.portraitDurationMs, 0, 1);
+        const eased = easeOutCubic(rawProgress);
+        if (eased <= 0.01) return;
 
-        const pw = Math.round(portraitRect.w);
-        const ph = Math.round(portraitRect.h);
-        const px = portraitRect.x;
-        const py = portraitRect.y + Math.sin(elapsedMs * 0.0014) * 2.5;
+        const pw = Math.round(portraitBox.w);
+        const ph = Math.round(portraitBox.h);
+        const cx = portraitBox.x + pw * 0.5;
+        const cy = portraitBox.y + ph * 0.48 + Math.sin(elapsedMs * 0.0014) * 2.0;
 
-        const targetW = Math.ceil(pw * dpr);
-        const targetH = Math.ceil(ph * dpr);
-        if (portraitBuf.width !== targetW || portraitBuf.height !== targetH) {
-          portraitBuf.width = targetW;
-          portraitBuf.height = targetH;
+        // Golden-pink flower clusters coalescing and blooming around the portrait
+        const clusterWave = Math.sin(clampNum(rawProgress * 1.35, 0, 1) * Math.PI);
+        const orbitRadius = (1 - eased) * pw * 0.45 + pw * 0.08;
+        const clusterCount = 16;
+
+        for (let i = 0; i < clusterCount; i++) {
+          const theta = (i / clusterCount) * Math.PI * 2 + elapsedMs * 0.0012;
+          const dist = orbitRadius * (0.45 + 0.55 * Math.sin(i * 1.7 + elapsedMs * 0.002));
+          const fx = cx + Math.cos(theta) * dist;
+          const fy = cy + Math.sin(theta) * dist * 0.88;
+          const fAlpha = clampNum((0.35 + 0.65 * clusterWave) * (1.15 - eased * 0.52), 0, 0.95);
+
+          drawFivePetalBlossom(
+            fx,
+            fy,
+            clampNum(pw * 0.038, 4.5, 8.5),
+            theta + elapsedMs * 0.004,
+            i % 2 === 0 ? '#ffd18c' : '#ffb3e1',
+            i % 2 === 0 ? 'rgba(255, 194, 112, 0.92)' : 'rgba(255, 155, 214, 0.9)',
+            fAlpha
+          );
         }
 
-        portraitBufCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        portraitBufCtx.clearRect(0, 0, pw, ph);
+        const bufW = Math.ceil(pw * pixelRatio);
+        const bufH = Math.ceil(ph * pixelRatio);
+        if (portraitCanvas.width !== bufW || portraitCanvas.height !== bufH) {
+          portraitCanvas.width = bufW;
+          portraitCanvas.height = bufH;
+        }
 
-        portraitBufCtx.save();
-        if (photoLoaded && photoImg && photoImg.naturalWidth > 0 && photoImg.naturalHeight > 0) {
-          const imgRatio = photoImg.naturalWidth / photoImg.naturalHeight;
+        portraitCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+        portraitCtx.clearRect(0, 0, pw, ph);
+
+        portraitCtx.save();
+        if (isPhotoReady && loadedPhoto && loadedPhoto.naturalWidth > 0 && loadedPhoto.naturalHeight > 0) {
+          // Aspect-ratio safe fit so full image is visible without thin strip slicing
+          const imgRatio = loadedPhoto.naturalWidth / loadedPhoto.naturalHeight;
           const boxRatio = pw / ph;
           let drawW = pw;
           let drawH = ph;
-          let ox = 0;
-          let oy = 0;
+          let drawX = 0;
+          let drawY = 0;
 
           if (imgRatio > boxRatio) {
-            drawH = ph;
-            drawW = ph * imgRatio;
-            ox = (pw - drawW) * 0.5;
-          } else {
             drawW = pw;
             drawH = pw / imgRatio;
-            oy = (ph - drawH) * 0.5;
+            drawY = (ph - drawH) * 0.5;
+          } else {
+            drawH = ph;
+            drawW = ph * imgRatio;
+            drawX = (pw - drawW) * 0.5;
           }
-          portraitBufCtx.drawImage(photoImg, ox, oy, drawW, drawH);
+          portraitCtx.drawImage(loadedPhoto, drawX, drawY, drawW, drawH);
         } else {
-          // Soft artistic silhouette fallback when ./1000100457.jpg is absent in preview
-          const bodyGrad = portraitBufCtx.createLinearGradient(0, 0, 0, ph);
-          bodyGrad.addColorStop(0, 'rgba(255, 214, 184, 0.88)');
-          bodyGrad.addColorStop(0.55, 'rgba(232, 168, 224, 0.72)');
-          bodyGrad.addColorStop(1, 'rgba(130, 145, 225, 0.25)');
-          portraitBufCtx.fillStyle = bodyGrad;
+          // Soft artistic silhouette fallback when ./1000100457.jpg is not yet loaded
+          const silGrad = portraitCtx.createLinearGradient(0, 0, 0, ph);
+          silGrad.addColorStop(0, 'rgba(255, 216, 186, 0.9)');
+          silGrad.addColorStop(0.55, 'rgba(232, 168, 224, 0.74)');
+          silGrad.addColorStop(1, 'rgba(130, 145, 225, 0.24)');
+          portraitCtx.fillStyle = silGrad;
 
-          portraitBufCtx.beginPath();
-          portraitBufCtx.arc(pw * 0.5, ph * 0.34, pw * 0.19, 0, Math.PI * 2);
-          portraitBufCtx.fill();
+          portraitCtx.beginPath();
+          portraitCtx.arc(pw * 0.5, ph * 0.34, pw * 0.19, 0, Math.PI * 2);
+          portraitCtx.fill();
 
-          portraitBufCtx.beginPath();
-          portraitBufCtx.ellipse(pw * 0.5, ph * 0.74, pw * 0.33, ph * 0.26, 0, Math.PI, Math.PI * 2);
-          portraitBufCtx.fill();
+          portraitCtx.beginPath();
+          portraitCtx.ellipse(pw * 0.5, ph * 0.74, pw * 0.33, ph * 0.26, 0, Math.PI, Math.PI * 2);
+          portraitCtx.fill();
         }
 
-        // Feathered radial + bottom cloud blend mask (no hard edges or straight cut lines)
-        portraitBufCtx.globalCompositeOperation = 'destination-in';
-        const cx = pw * 0.5;
-              const cy = ph * 0.45;
-        const radGrad = portraitBufCtx.createRadialGradient(cx, cy, pw * 0.14, cx, cy, pw * 0.56);
-        radGrad.addColorStop(0, 'rgba(0, 0, 0, 1)');
-        radGrad.addColorStop(0.72, 'rgba(0, 0, 0, 0.76)');
-        radGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        portraitBufCtx.fillStyle = radGrad;
-        portraitBufCtx.fillRect(0, 0, pw, ph);
+        // Wide soft feathering mask so edges melt smoothly into night sky & clouds
+        portraitCtx.globalCompositeOperation = 'destination-in';
+        const maskCx = pw * 0.5;
+        const maskCy = ph * 0.48;
+        const radialMask = portraitCtx.createRadialGradient(maskCx, maskCy, pw * 0.25, maskCx, maskCy, pw * 0.75);
+        radialMask.addColorStop(0, 'rgba(0, 0, 0, 1)');
+        radialMask.addColorStop(0.78, 'rgba(0, 0, 0, 0.93)');
+        radialMask.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        portraitCtx.fillStyle = radialMask;
+        portraitCtx.fillRect(0, 0, pw, ph);
 
-        const bottomFade = portraitBufCtx.createLinearGradient(0, ph * 0.52, 0, ph);
-        bottomFade.addColorStop(0, 'rgba(0, 0, 0, 1)');
-        bottomFade.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        portraitBufCtx.fillStyle = bottomFade;
-        portraitBufCtx.fillRect(0, ph * 0.52, pw, ph * 0.48);
-        portraitBufCtx.restore();
+        const lowerFade = portraitCtx.createLinearGradient(0, ph * 0.74, 0, ph);
+        lowerFade.addColorStop(0, 'rgba(0, 0, 0, 1)');
+        lowerFade.addColorStop(1, 'rgba(0, 0, 0, 0.14)');
+        portraitCtx.fillStyle = lowerFade;
+        portraitCtx.fillRect(0, ph * 0.74, pw, ph * 0.26);
+        portraitCtx.restore();
 
-        // Warm golden-peach glow bursts behind portrait
-        const burstCx = px + pw * 0.5;
-        const burstCy = py + ph * 0.46;
+        // Warm golden-pink aura behind portrait
         for (let b = 0; b < 3; b++) {
-          const angle = b * 2.1 + elapsedMs * 0.0005;
-          const bx = burstCx + Math.cos(angle) * pw * 0.24;
-          const by = burstCy + Math.sin(angle) * ph * 0.18;
-          const bGrad = ctx.createRadialGradient(bx, by, 4, bx, by, pw * 0.38);
-          bGrad.addColorStop(0, 'rgba(255, 196, 140, ' + (0.24 * revealT) + ')');
-          bGrad.addColorStop(0.6, 'rgba(255, 152, 198, ' + (0.11 * revealT) + ')');
-          bGrad.addColorStop(1, 'rgba(255, 152, 198, 0)');
-          ctx.fillStyle = bGrad;
+          const ang = b * 2.1 + elapsedMs * 0.0005;
+          const bx = cx + Math.cos(ang) * pw * 0.22;
+          const by = cy + Math.sin(ang) * ph * 0.16;
+          const aura = ctx.createRadialGradient(bx, by, 4, bx, by, pw * 0.42);
+          aura.addColorStop(0, 'rgba(255, 196, 140, ' + (0.28 * eased) + ')');
+          aura.addColorStop(0.6, 'rgba(255, 152, 198, ' + (0.12 * eased) + ')');
+          aura.addColorStop(1, 'rgba(255, 152, 198, 0)');
+          ctx.fillStyle = aura;
           ctx.beginPath();
-          ctx.arc(bx, by, pw * 0.38, 0, Math.PI * 2);
+          ctx.arc(bx, by, pw * 0.42, 0, Math.PI * 2);
           ctx.fill();
         }
 
+        const scale = 0.85 + 0.15 * eased;
+        const drawW = pw * scale;
+        const drawH = ph * scale;
         ctx.save();
-        ctx.globalAlpha = revealT;
-        ctx.drawImage(portraitBuf, px, py, pw, ph);
+        ctx.globalAlpha = clampNum(eased * 1.15, 0, 1);
+        ctx.drawImage(portraitCanvas, cx - drawW * 0.5, cy - drawH * 0.5, drawW, drawH);
         ctx.restore();
       }
 
       function drawLowerCloudBank(nowMs) {
-        for (let i = 0; i < lowerClouds.length; i++) {
-          const cl = lowerClouds[i];
-          cl.x += cl.drift;
-          if (cl.x - cl.rx > width + 50) cl.x = -cl.rx - 30;
-          if (cl.x + cl.rx < -50) cl.x = width + cl.rx + 30;
+        for (let i = 0; i < horizonClouds.length; i++) {
+          const cl = horizonClouds[i];
+          cl.x += cl.vx;
+          if (cl.x - cl.rx > viewW + 50) cl.x = -cl.rx - 30;
+          if (cl.x + cl.rx < -50) cl.x = viewW + cl.rx + 30;
 
           const grad = ctx.createRadialGradient(cl.x, cl.y, cl.ry * 0.15, cl.x, cl.y, cl.rx);
           grad.addColorStop(0, 'rgba(136, 156, 232, ' + cl.alpha + ')');
@@ -703,42 +741,43 @@
           ctx.fill();
         }
 
-        const bankGrad = ctx.createLinearGradient(0, height * 0.85, 0, height);
-        bankGrad.addColorStop(0, 'rgba(84, 106, 188, 0)');
-        bankGrad.addColorStop(1, 'rgba(98, 120, 204, ' + (0.28 + 0.04 * Math.sin(nowMs * 0.0015)) + ')');
-        ctx.fillStyle = bankGrad;
-        ctx.fillRect(0, height * 0.85, width, height * 0.15);
+        const mistGrad = ctx.createLinearGradient(0, viewH * 0.85, 0, viewH);
+        mistGrad.addColorStop(0, 'rgba(84, 106, 188, 0)');
+        mistGrad.addColorStop(1, 'rgba(98, 120, 204, ' + (0.28 + 0.04 * Math.sin(nowMs * 0.0015)) + ')');
+        ctx.fillStyle = mistGrad;
+        ctx.fillRect(0, viewH * 0.85, viewW, viewH * 0.15);
       }
 
       /**
-       * Compute exact centered bounding box so 'FarJana' fits within <= 72% of width
+       * Computes centered geometry for "FarJana" strictly within <= 70% screen width
        */
-      function getNameBoxMetrics() {
-        const maxWidth = Math.max(120, width * 0.72);
-        const fontStack = '"Snell Roundhand", "Brush Script MT", "Apple Chancery", "Segoe Script", cursive';
-        let fontSize = Math.round(clamp(width * 0.125, 24, 52));
-        const probeCtx = document.createElement('canvas').getContext('2d');
+      function getCenteredNameGeometry() {
+        const maxNameWidth = Math.max(110, viewW * 0.70);
+        const scriptFont = '"Snell Roundhand", "Brush Script MT", "Apple Chancery", "Segoe Script", cursive';
+        let fontSize = Math.round(clampNum(viewW * 0.122, 22, 50));
 
-        for (let iter = 0; iter < 10; iter++) {
-          probeCtx.font = 'italic 600 ' + fontSize + 'px ' + fontStack;
-          const measured = probeCtx.measureText(NAME_TEXT).width || (fontSize * 3.4);
-          if (measured <= maxWidth || fontSize <= 18) {
+        for (let step = 0; step < 10; step++) {
+          measureCtx.font = 'italic 600 ' + fontSize + 'px ' + scriptFont;
+          const measured = measureCtx.measureText(TARGET_NAME).width || (fontSize * 3.4);
+          if (measured <= maxNameWidth || fontSize <= 18) {
             break;
           }
-          fontSize = Math.max(18, Math.floor(fontSize * (maxWidth / measured) * 0.96));
+          fontSize = Math.max(18, Math.floor(fontSize * (maxNameWidth / measured) * 0.96));
         }
 
-        probeCtx.font = 'italic 600 ' + fontSize + 'px ' + fontStack;
-        const textWidth = Math.min(maxWidth, probeCtx.measureText(NAME_TEXT).width || (fontSize * 3.4));
-        const boxW = Math.ceil(clamp(textWidth + fontSize * 0.8, 110, width * 0.86));
-        const boxH = Math.ceil(fontSize * 1.55);
-        const centerX = width * 0.5;
+        measureCtx.font = 'italic 600 ' + fontSize + 'px ' + scriptFont;
+        const fittedTextWidth = Math.min(maxNameWidth, measureCtx.measureText(TARGET_NAME).width || (fontSize * 3.4));
+        const boxW = Math.ceil(clampNum(fittedTextWidth + fontSize * 0.75, 110, viewW * 0.84));
+        const boxH = Math.ceil(fontSize * 1.52);
+        const centerX = viewW * 0.5;
         const boxLeft = Math.round(centerX - boxW * 0.5);
-        const boxTop = Math.round(clamp(portraitRect.y + portraitRect.h - fontSize * 0.15, height * 0.36, height * 0.48));
+        const boxTop = Math.round(
+          clampNum(portraitBox.y + portraitBox.h + fontSize * 0.22, viewH * 0.36, viewH * 0.49)
+        );
 
         return {
           fontSize: fontSize,
-          fontStack: fontStack,
+          scriptFont: scriptFont,
           boxW: boxW,
           boxH: boxH,
           boxLeft: boxLeft,
@@ -749,70 +788,71 @@
       }
 
       /**
-       * Draw centered 'FarJana' handwriting left-to-right with warm gold/pink glow
-       * and leading star + blossom tip
+       * Center-aligned cursive reveal of "FarJana" with warm-white core,
+       * golden-pink aura, and star/blossom pen tip
        */
-      function drawCenteredStarBlossomName(elapsedMs) {
-        if (elapsedMs < CYCLE.nameStartMs) return;
+      function drawCenteredNameReveal(elapsedMs) {
+        if (elapsedMs < TIMELINE.nameStartMs) return;
 
-        const rawProg = clamp((elapsedMs - CYCLE.nameStartMs) / CYCLE.nameDurationMs, 0, 1);
+        const rawProg = clampNum((elapsedMs - TIMELINE.nameStartMs) / TIMELINE.nameDurationMs, 0, 1);
         if (rawProg <= 0) return;
 
-        const prog = easeOutCubic(rawProg);
-        const m = getNameBoxMetrics();
-        const targetW = Math.ceil(m.boxW * dpr);
-        const targetH = Math.ceil(m.boxH * dpr);
+        const progress = easeOutCubic(rawProg);
+        const geo = getCenteredNameGeometry();
+        const bufW = Math.ceil(geo.boxW * pixelRatio);
+        const bufH = Math.ceil(geo.boxH * pixelRatio);
 
-        if (nameBuf.width !== targetW || nameBuf.height !== targetH) {
-          nameBuf.width = targetW;
-          nameBuf.height = targetH;
+        if (nameCanvas.width !== bufW || nameCanvas.height !== bufH) {
+          nameCanvas.width = bufW;
+          nameCanvas.height = bufH;
         }
 
-        nameBufCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        nameBufCtx.clearRect(0, 0, m.boxW, m.boxH);
+        nameCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+        nameCtx.clearRect(0, 0, geo.boxW, geo.boxH);
 
-        const fontSpec = 'italic 600 ' + m.fontSize + 'px ' + m.fontStack;
-        nameBufCtx.save();
-        nameBufCtx.font = fontSpec;
-        nameBufCtx.textAlign = 'center';
-        nameBufCtx.textBaseline = 'middle';
+        const fontStyle = 'italic 600 ' + geo.fontSize + 'px ' + geo.scriptFont;
+        nameCtx.save();
+        nameCtx.font = fontStyle;
+        nameCtx.textAlign = 'center';
+        nameCtx.textBaseline = 'middle';
 
-        nameBufCtx.shadowColor = 'rgba(255, 198, 128, 0.92)';
-        nameBufCtx.shadowBlur = 18;
-        nameBufCtx.fillStyle = '#fff0d4';
-        nameBufCtx.fillText(NAME_TEXT, m.boxW * 0.5, m.textY);
+        // Golden-pink aura layer
+        nameCtx.shadowColor = 'rgba(255, 198, 128, 0.92)';
+        nameCtx.shadowBlur = 18;
+        nameCtx.fillStyle = '#fff0d4';
+        nameCtx.fillText(TARGET_NAME, geo.boxW * 0.5, geo.textY);
 
-        nameBufCtx.shadowColor = 'rgba(255, 246, 216, 0.96)';
-        nameBufCtx.shadowBlur = 6;
-        nameBufCtx.fillStyle = '#ffffff';
-        nameBufCtx.fillText(NAME_TEXT, m.boxW * 0.5, m.textY);
+        // Warm-white core layer
+        nameCtx.shadowColor = 'rgba(255, 248, 224, 0.96)';
+        nameCtx.shadowBlur = 6;
+        nameCtx.fillStyle = '#ffffff';
+        nameCtx.fillText(TARGET_NAME, geo.boxW * 0.5, geo.textY);
 
-        const measuredW = Math.min(m.boxW - 16, nameBufCtx.measureText(NAME_TEXT).width || (m.boxW * 0.7));
-        const leftEdge = m.boxW * 0.5 - measuredW * 0.5 - 8;
-        const spanW = measuredW + 16;
-        const revealX = leftEdge + spanW * prog;
+        const textSpan = Math.min(geo.boxW - 14, nameCtx.measureText(TARGET_NAME).width || (geo.boxW * 0.7));
+        const leftX = geo.boxW * 0.5 - textSpan * 0.5 - 6;
+        const totalSpan = textSpan + 12;
+        const revealX = leftX + totalSpan * progress;
 
-        if (prog < 1) {
-          nameBufCtx.globalCompositeOperation = 'destination-in';
-          const feather = Math.max(14, m.fontSize * 0.45);
-          const maskGrad = nameBufCtx.createLinearGradient(
+        if (progress < 1) {
+          nameCtx.globalCompositeOperation = 'destination-in';
+          const feather = Math.max(14, geo.fontSize * 0.45);
+          const maskGrad = nameCtx.createLinearGradient(
             Math.max(0, revealX - feather), 0,
-            Math.min(m.boxW, revealX + 4), 0
+            Math.min(geo.boxW, revealX + 4), 0
           );
           maskGrad.addColorStop(0, 'rgba(0, 0, 0, 1)');
           maskGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          nameBufCtx.fillStyle = maskGrad;
-          nameBufCtx.fillRect(0, 0, m.boxW, m.boxH);
+          nameCtx.fillStyle = maskGrad;
+          nameCtx.fillRect(0, 0, geo.boxW, geo.boxH);
         }
-        nameBufCtx.restore();
+        nameCtx.restore();
 
-        ctx.save();
-        ctx.drawImage(nameBuf, m.boxLeft, m.boxTop, m.boxW, m.boxH);
-        ctx.restore();
+        ctx.drawImage(nameCanvas, geo.boxLeft, geo.boxTop, geo.boxW, geo.boxH);
 
-        if (prog > 0.01 && prog < 0.995) {
-          const tipX = m.boxLeft + revealX;
-          const tipY = m.boxTop + m.textY + Math.sin(elapsedMs * 0.012) * (m.fontSize * 0.08);
+        // Star & blossom leading pen tip
+        if (progress > 0.01 && progress < 0.995) {
+          const tipX = geo.boxLeft + revealX;
+          const tipY = geo.boxTop + geo.textY + Math.sin(elapsedMs * 0.012) * (geo.fontSize * 0.08);
 
           ctx.save();
           ctx.globalAlpha = 0.96;
@@ -820,14 +860,14 @@
           ctx.shadowColor = 'rgba(255, 214, 138, 0.95)';
           ctx.shadowBlur = 12;
           ctx.beginPath();
-          ctx.arc(tipX, tipY, clamp(m.fontSize * 0.09, 3.2, 5.5), 0, Math.PI * 2);
+          ctx.arc(tipX, tipY, clampNum(geo.fontSize * 0.09, 3.2, 5.5), 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
 
-          drawBlossom(
+          drawFivePetalBlossom(
             tipX + 4,
             tipY - 3,
-            clamp(m.fontSize * 0.16, 4.5, 8.5),
+            clampNum(geo.fontSize * 0.16, 4.5, 8.5),
             elapsedMs * 0.006,
             '#ffb5e2',
             'rgba(255, 175, 224, 0.95)',
@@ -835,7 +875,7 @@
           );
 
           if (Math.random() < 0.65) {
-            spawnSparkle(
+            addSparkle(
               tipX,
               tipY,
               -0.4 - Math.random() * 0.7,
@@ -846,163 +886,162 @@
         }
       }
 
-      function wrapLine(measureCtx, text, maxWidth) {
+      function wrapTextLine(text, maxWidth) {
         const words = text.split(' ');
-        const out = [];
-        let line = '';
+        const lines = [];
+        let current = '';
         for (let i = 0; i < words.length; i++) {
           const w = words[i];
-          const candidate = line ? (line + ' ' + w) : w;
-          if (!line || (measureCtx.measureText(candidate).width || 0) <= maxWidth) {
-            line = candidate;
+          const next = current ? (current + ' ' + w) : w;
+          if (!current || (measureCtx.measureText(next).width || 0) <= maxWidth) {
+            current = next;
           } else {
-            out.push(line);
-            line = w;
+            lines.push(current);
+            current = w;
           }
         }
-        if (line) out.push(line);
-        return out;
+        if (current) lines.push(current);
+        return lines;
       }
 
       /**
-       * Draw the three romantic lines directly below 'FarJana' above the lower clouds
+       * Three romantic lines below "FarJana" cleanly positioned above lower cloud bank
        */
-      function drawRomanticLines(elapsedMs, nowMs) {
-        if (elapsedMs < CYCLE.noteStartMs) return;
+      function drawRomanticLinesBelowName(elapsedMs, nowMs) {
+        if (elapsedMs < TIMELINE.notesStartMs) return;
 
-        const nameM = getNameBoxMetrics();
-        const maxTextWidth = Math.max(150, width * 0.84);
-        const safeBottomY = height * 0.84;
-        const startY = nameM.boxTop + nameM.boxH + Math.max(8, nameM.fontSize * 0.22);
-        const availH = Math.max(64, safeBottomY - startY);
+        const nameGeo = getCenteredNameGeometry();
+        const maxLineWidth = Math.max(150, viewW * 0.84);
+        const cloudCeilingY = viewH * 0.83;
+        const startY = nameGeo.boxTop + nameGeo.boxH + Math.max(10, nameGeo.fontSize * 0.25);
+        const availableHeight = Math.max(66, cloudCeilingY - startY);
 
-        let fontSize = Math.round(clamp(width * 0.045, 14, 22));
-        const measureCtx = document.createElement('canvas').getContext('2d');
-        let wrappedEntries = [];
-        let totalSubLines = 0;
+        let lineFontSize = Math.round(clampNum(viewW * 0.044, 13.5, 21.5));
+        let wrappedGroups = [];
+        let totalWrappedLines = 0;
 
         for (let pass = 0; pass < 8; pass++) {
-          measureCtx.font = 'italic 600 ' + fontSize + 'px ' + nameM.fontStack + ', "Segoe UI", sans-serif';
-          wrappedEntries = [];
-          totalSubLines = 0;
+          measureCtx.font = 'italic 600 ' + lineFontSize + 'px ' + nameGeo.scriptFont + ', "Segoe UI", sans-serif';
+          wrappedGroups = [];
+          totalWrappedLines = 0;
 
-          for (let i = 0; i < ROMANTIC_LINES.length; i++) {
-            const subs = wrapLine(measureCtx, ROMANTIC_LINES[i], maxTextWidth);
-            wrappedEntries.push({ index: i, subs: subs });
-            totalSubLines += subs.length;
+          for (let i = 0; i < ROMANTIC_MESSAGES.length; i++) {
+            const parts = wrapTextLine(ROMANTIC_MESSAGES[i], maxLineWidth);
+            wrappedGroups.push({ lines: parts });
+            totalWrappedLines += parts.length;
           }
 
-          const neededH = totalSubLines * (fontSize * 1.38) + (ROMANTIC_LINES.length - 1) * (fontSize * 0.3);
-          if (neededH <= availH || fontSize <= 11) {
+          const neededH = totalWrappedLines * (lineFontSize * 1.36) + (ROMANTIC_MESSAGES.length - 1) * (lineFontSize * 0.28);
+          if (neededH <= availableHeight || lineFontSize <= 11) {
             break;
           }
-          fontSize = Math.max(11, Math.floor(fontSize * (availH / Math.max(1, neededH)) * 0.94));
+          lineFontSize = Math.max(11, Math.floor(lineFontSize * (availableHeight / Math.max(1, neededH)) * 0.94));
         }
 
-        const activeFont = 'italic 600 ' + fontSize + 'px ' + nameM.fontStack + ', "Segoe UI", sans-serif';
-        const subStep = fontSize * 1.36;
-        const groupGap = fontSize * 0.28;
+        const activeLineFont = 'italic 600 ' + lineFontSize + 'px ' + nameGeo.scriptFont + ', "Segoe UI", sans-serif';
+        const lineStep = lineFontSize * 1.35;
+        const groupGap = lineFontSize * 0.28;
 
-        const bufW = Math.ceil(clamp(maxTextWidth + 36, 180, width * 0.94));
-        const bufH = Math.ceil(clamp(totalSubLines * subStep + ROMANTIC_LINES.length * groupGap + 24, 56, availH + 24));
-        const pixelW = Math.ceil(bufW * dpr);
-        const pixelH = Math.ceil(bufH * dpr);
+        const bufW = Math.ceil(clampNum(maxLineWidth + 36, 180, viewW * 0.94));
+        const bufH = Math.ceil(clampNum(totalWrappedLines * lineStep + ROMANTIC_MESSAGES.length * groupGap + 24, 56, availableHeight + 24));
+        const pixelW = Math.ceil(bufW * pixelRatio);
+        const pixelH = Math.ceil(bufH * pixelRatio);
 
-        if (noteBuf.width !== pixelW || noteBuf.height !== pixelH) {
-          noteBuf.width = pixelW;
-          noteBuf.height = pixelH;
+        if (notesCanvas.width !== pixelW || notesCanvas.height !== pixelH) {
+          notesCanvas.width = pixelW;
+          notesCanvas.height = pixelH;
         }
 
-        noteBufCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        noteBufCtx.clearRect(0, 0, bufW, bufH);
+        notesCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+        notesCtx.clearRect(0, 0, bufW, bufH);
 
-        let yCursor = fontSize * 0.78;
-        let tipPos = null;
+        let yPos = lineFontSize * 0.78;
+        let activeTip = null;
 
-        for (let i = 0; i < wrappedEntries.length; i++) {
-          const entry = wrappedEntries[i];
-          const lineStart = CYCLE.noteStartMs + i * CYCLE.noteStaggerMs;
-          const rawP = clamp((elapsedMs - lineStart) / CYCLE.noteLineDurationMs, 0, 1);
+        for (let i = 0; i < wrappedGroups.length; i++) {
+          const group = wrappedGroups[i];
+          const lineStartMs = TIMELINE.notesStartMs + i * TIMELINE.noteStaggerMs;
+          const rawLineProg = clampNum((elapsedMs - lineStartMs) / TIMELINE.noteRevealMs, 0, 1);
 
-          if (rawP <= 0) {
-            yCursor += entry.subs.length * subStep + groupGap;
+          if (rawLineProg <= 0) {
+            yPos += group.lines.length * lineStep + groupGap;
             continue;
           }
 
-          const easedP = easeOutCubic(rawP);
-          const count = entry.subs.length;
+          const easedLine = easeOutCubic(rawLineProg);
+          const count = group.lines.length;
 
           for (let s = 0; s < count; s++) {
-            const txt = entry.subs[s];
+            const subText = group.lines[s];
             const segStart = s / count;
             const segEnd = (s + 1) / count;
-            const localP = clamp((easedP - segStart) / Math.max(0.01, segEnd - segStart), 0, 1);
+            const localProg = clampNum((easedLine - segStart) / Math.max(0.01, segEnd - segStart), 0, 1);
 
-            noteBufCtx.save();
-            noteBufCtx.font = activeFont;
-            noteBufCtx.textAlign = 'center';
-            noteBufCtx.textBaseline = 'middle';
+            notesCtx.save();
+            notesCtx.font = activeLineFont;
+            notesCtx.textAlign = 'center';
+            notesCtx.textBaseline = 'middle';
 
-            noteBufCtx.shadowColor = 'rgba(255, 162, 220, 0.88)';
-            noteBufCtx.shadowBlur = 13;
-            noteBufCtx.fillStyle = '#ffe9f7';
-            noteBufCtx.fillText(txt, bufW * 0.5, yCursor);
+            notesCtx.shadowColor = 'rgba(255, 162, 220, 0.88)';
+            notesCtx.shadowBlur = 13;
+            notesCtx.fillStyle = '#ffe9f7';
+            notesCtx.fillText(subText, bufW * 0.5, yPos);
 
-            noteBufCtx.shadowColor = 'rgba(255, 238, 200, 0.9)';
-            noteBufCtx.shadowBlur = 5;
-            noteBufCtx.fillStyle = '#ffffff';
-            noteBufCtx.fillText(txt, bufW * 0.5, yCursor);
+            notesCtx.shadowColor = 'rgba(255, 238, 200, 0.9)';
+            notesCtx.shadowBlur = 5;
+            notesCtx.fillStyle = '#ffffff';
+            notesCtx.fillText(subText, bufW * 0.5, yPos);
 
-            const mW = Math.min(bufW - 20, noteBufCtx.measureText(txt).width || (bufW * 0.6));
-            const leftX = bufW * 0.5 - mW * 0.5 - 6;
-            const spanW = mW + 12;
-            const revX = leftX + spanW * localP;
+            const measuredW = Math.min(bufW - 20, notesCtx.measureText(subText).width || (bufW * 0.6));
+            const leftEdge = bufW * 0.5 - measuredW * 0.5 - 6;
+            const span = measuredW + 12;
+            const sweepX = leftEdge + span * localProg;
 
-            if (localP < 1) {
-              noteBufCtx.globalCompositeOperation = 'destination-in';
-              const feather = Math.max(12, fontSize * 0.65);
-              const grad = noteBufCtx.createLinearGradient(
-                Math.max(0, revX - feather), 0,
-                Math.min(bufW, revX + 4), 0
+            if (localProg < 1) {
+              notesCtx.globalCompositeOperation = 'destination-in';
+              const feather = Math.max(12, lineFontSize * 0.65);
+              const grad = notesCtx.createLinearGradient(
+                Math.max(0, sweepX - feather), 0,
+                Math.min(bufW, sweepX + 4), 0
               );
               grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
               grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-              noteBufCtx.fillStyle = grad;
-              noteBufCtx.fillRect(0, yCursor - fontSize, bufW, fontSize * 2);
+              notesCtx.fillStyle = grad;
+              notesCtx.fillRect(0, yPos - lineFontSize, bufW, lineFontSize * 2);
             }
-            noteBufCtx.restore();
+            notesCtx.restore();
 
-            if (localP > 0 && localP < 0.995) {
-              tipPos = {
-                x: width * 0.5 - bufW * 0.5 + revX,
-                y: startY + yCursor
+            if (localProg > 0 && localProg < 0.995) {
+              activeTip = {
+                x: viewW * 0.5 - bufW * 0.5 + sweepX,
+                y: startY + yPos
               };
             }
 
-            yCursor += subStep;
+            yPos += lineStep;
           }
 
-          yCursor += groupGap;
+          yPos += groupGap;
         }
 
-        const drawX = Math.round(width * 0.5 - bufW * 0.5);
+        const drawX = Math.round(viewW * 0.5 - bufW * 0.5);
         const drawY = Math.round(startY);
-        ctx.drawImage(noteBuf, drawX, drawY, bufW, bufH);
+        ctx.drawImage(notesCanvas, drawX, drawY, bufW, bufH);
 
-        if (tipPos) {
-          drawBlossom(
-            tipPos.x,
-            tipPos.y + Math.sin(nowMs * 0.008) * 2,
-            clamp(fontSize * 0.25, 4, 6.5),
+        if (activeTip) {
+          drawFivePetalBlossom(
+            activeTip.x,
+            activeTip.y + Math.sin(nowMs * 0.008) * 2,
+            clampNum(lineFontSize * 0.25, 4, 6.5),
             nowMs * 0.006,
             '#ffc2e7',
             'rgba(255, 185, 228, 0.92)',
             0.95
           );
           if (Math.random() < 0.55) {
-            spawnSparkle(
-              tipPos.x,
-              tipPos.y,
+            addSparkle(
+              activeTip.x,
+              activeTip.y,
               -0.25 - Math.random() * 0.5,
               (Math.random() - 0.5) * 0.6,
               Math.random() < 0.4
@@ -1011,11 +1050,11 @@
         }
       }
 
-      function updateParticles(dtScale, elapsedMs, nowMs) {
-        if (elapsedMs > CYCLE.terminalEndMs && blossoms.length < 34 && Math.random() < 0.25) {
-          spawnBlossom(
-            portraitRect.x + portraitRect.w * (0.1 + Math.random() * 0.8),
-            portraitRect.y + portraitRect.h * (0.15 + Math.random() * 0.75),
+      function stepBlossomsAndSparkles(dtScale, elapsedMs, nowMs) {
+        if (elapsedMs > TIMELINE.terminalEndMs && blossoms.length < 34 && Math.random() < 0.25) {
+          addAmbientBlossom(
+            portraitBox.x + portraitBox.w * (0.1 + Math.random() * 0.8),
+            portraitBox.y + portraitBox.h * (0.15 + Math.random() * 0.75),
             false
           );
         }
@@ -1024,18 +1063,18 @@
           const b = blossoms[i];
           b.x += (b.vx + Math.sin(nowMs * 0.0015 + i) * 0.2) * dtScale;
           b.y += b.vy * dtScale;
-          b.rot += b.vRot * dtScale;
-          b.alpha -= b.decay * dtScale;
+          b.angle += b.vAngle * dtScale;
+          b.alpha -= b.fadeRate * dtScale;
 
           if (b.alpha <= 0.01) {
             blossoms.splice(i, 1);
             continue;
           }
 
-          drawBlossom(
-            b.x, b.y, b.size, b.rot,
-            b.isPink ? '#ffaddb' : '#ffffff',
-            b.isPink ? 'rgba(255, 145, 210, 0.85)' : 'rgba(255, 255, 255, 0.85)',
+          drawFivePetalBlossom(
+            b.x, b.y, b.radius, b.angle,
+            b.pinkPetal ? '#ffaddb' : '#ffffff',
+            b.pinkPetal ? 'rgba(255, 145, 210, 0.85)' : 'rgba(255, 255, 255, 0.85)',
             b.alpha
           );
         }
@@ -1044,24 +1083,24 @@
           const sp = sparkles[j];
           sp.x += sp.vx * dtScale;
           sp.y += (sp.vy - 0.15) * dtScale;
-          sp.rot += sp.vRot * dtScale;
-          sp.alpha -= sp.decay * dtScale;
+          sp.angle += sp.vAngle * dtScale;
+          sp.alpha -= sp.fadeRate * dtScale;
 
           if (sp.alpha <= 0.01) {
             sparkles.splice(j, 1);
             continue;
           }
 
-          if (sp.isFlower) {
-            drawBlossom(
-              sp.x, sp.y, sp.size, sp.rot,
-              sp.isPink ? '#ffa3da' : '#ffffff',
-              sp.isPink ? 'rgba(255, 140, 205, 0.85)' : 'rgba(255, 255, 255, 0.9)',
+          if (sp.asBlossom) {
+            drawFivePetalBlossom(
+              sp.x, sp.y, sp.size, sp.angle,
+              sp.pinkPetal ? '#ffa3da' : '#ffffff',
+              sp.pinkPetal ? 'rgba(255, 140, 205, 0.85)' : 'rgba(255, 255, 255, 0.9)',
               sp.alpha
             );
           } else {
             ctx.save();
-            ctx.globalAlpha = clamp(sp.alpha, 0, 1);
+            ctx.globalAlpha = clampNum(sp.alpha, 0, 1);
             ctx.fillStyle = '#fff7df';
             ctx.shadowColor = 'rgba(255, 226, 175, 0.9)';
             ctx.shadowBlur = 7;
@@ -1073,48 +1112,48 @@
         }
       }
 
-      function renderLoop() {
+      function renderFrame() {
         try {
           const nowEpoch = Date.now();
-          const dtMs = clamp(nowEpoch - lastFrameEpoch, 1, 50);
-          lastFrameEpoch = nowEpoch;
+          const dtMs = clampNum(nowEpoch - prevFrameTime, 1, 50);
+          prevFrameTime = nowEpoch;
           const dtScale = dtMs / 16.67;
-          const elapsedMs = Math.max(0, nowEpoch - cycleStartEpoch);
+          const elapsedMs = Math.max(0, nowEpoch - cycleStartTime);
 
-          if (elapsedMs >= CYCLE.terminalEndMs && !terminalDismissed) {
-            dismissTerminalImmediately();
+          if (elapsedMs >= TIMELINE.terminalEndMs && !terminalFinished) {
+            finishTerminalNow();
           }
 
-          drawSkyAndUpperClouds(nowEpoch);
-          drawFeatheredPortrait(elapsedMs);
+          drawNightSkyAndUpperClouds(nowEpoch);
+          drawPortraitWithBlossomEntrance(elapsedMs);
           drawLowerCloudBank(nowEpoch);
-          drawCenteredStarBlossomName(elapsedMs);
-          drawRomanticLines(elapsedMs, nowEpoch);
-          updateParticles(dtScale, elapsedMs, nowEpoch);
+          drawCenteredNameReveal(elapsedMs);
+          drawRomanticLinesBelowName(elapsedMs, nowEpoch);
+          stepBlossomsAndSparkles(dtScale, elapsedMs, nowEpoch);
 
-          if (elapsedMs > CYCLE.noteStartMs + ROMANTIC_LINES.length * CYCLE.noteStaggerMs + 850) {
-            triggerTouchHint();
+          if (elapsedMs > TIMELINE.notesStartMs + ROMANTIC_MESSAGES.length * TIMELINE.noteStaggerMs + 850) {
+            showTouchHintOnce();
           }
         } catch (_err) {
           // Keep animation loop alive safely
         }
 
-        requestAnimationFrame(renderLoop);
+        requestAnimationFrame(renderFrame);
       }
 
-      function replayScene() {
-        cycleStartEpoch = Date.now();
-        lastFrameEpoch = cycleStartEpoch;
-        hintTriggered = false;
-        touchHint.classList.remove('show');
+      function replayAnimation() {
+        cycleStartTime = Date.now();
+        prevFrameTime = cycleStartTime;
+        hintShownOnce = false;
+        touchHintPill.classList.remove('visible');
         sparkles = [];
-        initSkyObjects();
-        startTerminalSequence();
+        populateSkyAndClouds();
+        startTerminalIntro();
       }
 
-      function handlePointerSparkle(clientX, clientY, count) {
+      function emitPointerSparkles(clientX, clientY, count) {
         for (let i = 0; i < count; i++) {
-          spawnSparkle(
+          addSparkle(
             clientX + (Math.random() - 0.5) * 14,
             clientY + (Math.random() - 0.5) * 14,
             (Math.random() - 0.5) * 1.1,
@@ -1124,40 +1163,43 @@
         }
       }
 
-      window.addEventListener('resize', resizeCanvas);
-      replayButton.addEventListener('click', replayScene);
+      // Event listeners for resize, replay, tap-to-skip, and touch/pointer sparkles
+      window.addEventListener('resize', handleResize);
+      replayBtn.addEventListener('click', replayAnimation);
 
-      terminalScreen.addEventListener('click', function () {
-        dismissTerminalImmediately();
+      terminalOverlay.addEventListener('click', function () {
+        finishTerminalNow();
       });
 
-      canvas.addEventListener('pointermove', function (e) {
-        handlePointerSparkle(e.clientX, e.clientY, 2);
+      skyCanvas.addEventListener('pointermove', function (e) {
+        emitPointerSparkles(e.clientX, e.clientY, 2);
       });
 
-      canvas.addEventListener('pointerdown', function (e) {
-        handlePointerSparkle(e.clientX, e.clientY, 4);
+      skyCanvas.addEventListener('pointerdown', function (e) {
+        emitPointerSparkles(e.clientX, e.clientY, 4);
       });
 
-      canvas.addEventListener('touchmove', function (e) {
+      skyCanvas.addEventListener('touchmove', function (e) {
         if (e.touches && e.touches.length > 0) {
-          const t = e.touches[0];
-          handlePointerSparkle(t.clientX, t.clientY, 2);
+          const touch = e.touches[0];
+          emitPointerSparkles(touch.clientX, touch.clientY, 2);
         }
       }, { passive: true });
 
-      canvas.addEventListener('touchstart', function (e) {
+      skyCanvas.addEventListener('touchstart', function (e) {
         if (e.touches && e.touches.length > 0) {
-          const t = e.touches[0];
-          handlePointerSparkle(t.clientX, t.clientY, 4);
+          const touch = e.touches[0];
+          emitPointerSparkles(touch.clientX, touch.clientY, 4);
         }
       }, { passive: true });
 
-      resizeCanvas();
-      loadPhoto();
-      startTerminalSequence();
-      requestAnimationFrame(renderLoop);
+      // Initialization
+      handleResize();
+      beginPhotoLoad();
+      startTerminalIntro();
+      requestAnimationFrame(renderFrame);
     })();
   </script>
 </body>
 </html>
+    
