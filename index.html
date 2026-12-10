@@ -262,6 +262,7 @@
       ];
       const TERMINAL_CMD = './farjana_bouu_jaaan.sh';
       const PHOTO_SRC = './1000100457.jpg';
+      const DEVELOPER_CREDIT = 'Developer : BaziGarr';
 
       // Wall-clock timeline offsets (milliseconds since cycleStartTime)
       const TIMELINE = {
@@ -272,7 +273,9 @@
         nameDurationMs: 2100,
         notesStartMs: 6100,
         noteStaggerMs: 920,
-        noteRevealMs: 1050
+        noteRevealMs: 1050,
+        creditStartMs: 8950,
+        creditRevealMs: 1150
       };
 
       // DOM elements
@@ -296,6 +299,9 @@
 
       const notesCanvas = document.createElement('canvas');
       const notesCtx = notesCanvas.getContext('2d');
+
+      const creditCanvas = document.createElement('canvas');
+      const creditCtx = creditCanvas.getContext('2d');
 
       const measureCanvas = document.createElement('canvas');
       const measureCtx = measureCanvas.getContext('2d');
@@ -630,7 +636,7 @@
 
           // Glowing star accent in the cluster
           if (i % 2 === 0) {
-                ctx.save();
+            ctx.save();
             ctx.globalAlpha = fAlpha;
             ctx.fillStyle = '#fff5cc';
             ctx.shadowColor = 'rgba(255, 212, 130, 0.95)';
@@ -1111,6 +1117,98 @@
         }
       }
 
+      /**
+       * Renders "Developer : BaziGarr" centered inside the lower cloud bank area
+       * (around viewH * 0.885) with a soft golden-pink/white glow and smooth
+       * left-to-right reveal right after the third romantic message finishes.
+       */
+      function drawDeveloperCredit(elapsedMs, nowMs) {
+        if (elapsedMs < TIMELINE.creditStartMs) return;
+
+        const rawProg = clampNum((elapsedMs - TIMELINE.creditStartMs) / TIMELINE.creditRevealMs, 0, 1);
+        if (rawProg <= 0) return;
+
+        const easedProg = easeOutCubic(rawProg);
+        const fontSize = Math.round(clampNum(viewW * 0.036, 12, 16.5));
+        const fontSpec = '600 ' + fontSize + 'px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+
+        measureCtx.font = fontSpec;
+        const textW = measureCtx.measureText(DEVELOPER_CREDIT).width || (fontSize * 11);
+        const bufW = Math.ceil(clampNum(textW + 44, 150, viewW * 0.9));
+        const bufH = Math.ceil(fontSize * 2.2);
+        const pixelW = Math.ceil(bufW * pixelRatio);
+        const pixelH = Math.ceil(bufH * pixelRatio);
+
+        if (creditCanvas.width !== pixelW || creditCanvas.height !== pixelH) {
+          creditCanvas.width = pixelW;
+          creditCanvas.height = pixelH;
+        }
+
+        creditCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+        creditCtx.clearRect(0, 0, bufW, bufH);
+
+        const midX = bufW * 0.5;
+        const midY = bufH * 0.52;
+
+        creditCtx.save();
+        creditCtx.font = fontSpec;
+        creditCtx.textAlign = 'center';
+        creditCtx.textBaseline = 'middle';
+
+        // Soft golden-pink glow layer
+        creditCtx.shadowColor = 'rgba(255, 178, 224, 0.9)';
+        creditCtx.shadowBlur = 15;
+        creditCtx.fillStyle = 'rgba(255, 224, 178, 0.95)';
+        creditCtx.fillText(DEVELOPER_CREDIT, midX, midY);
+
+        // Luminous warm-white core
+        creditCtx.shadowColor = 'rgba(255, 248, 228, 0.96)';
+        creditCtx.shadowBlur = 5;
+        creditCtx.fillStyle = '#ffffff';
+        creditCtx.fillText(DEVELOPER_CREDIT, midX, midY);
+
+        const measuredSpan = Math.min(bufW - 24, textW);
+        const leftEdge = midX - measuredSpan * 0.5 - 6;
+        const totalSpan = measuredSpan + 12;
+        const sweepX = leftEdge + totalSpan * easedProg;
+
+        if (easedProg < 1) {
+          creditCtx.globalCompositeOperation = 'destination-in';
+          const feather = Math.max(12, fontSize * 0.8);
+          const sweepGrad = creditCtx.createLinearGradient(
+            Math.max(0, sweepX - feather), 0,
+            Math.min(bufW, sweepX + 4), 0
+          );
+          sweepGrad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+          sweepGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          creditCtx.fillStyle = sweepGrad;
+          creditCtx.fillRect(0, 0, bufW, bufH);
+        }
+        creditCtx.restore();
+
+        const drawX = Math.round(viewW * 0.5 - bufW * 0.5);
+        const drawY = Math.round(viewH * 0.885 - bufH * 0.5);
+
+        ctx.save();
+        ctx.globalAlpha = 0.88 + 0.1 * Math.sin(nowMs * 0.0022);
+        ctx.drawImage(creditCanvas, drawX, drawY, bufW, bufH);
+        ctx.restore();
+
+        if (easedProg > 0.01 && easedProg < 0.995) {
+          const tipX = drawX + sweepX;
+          const tipY = drawY + midY;
+          ctx.save();
+          ctx.globalAlpha = 0.95;
+          ctx.fillStyle = '#fff3d6';
+          ctx.shadowColor = 'rgba(255, 194, 145, 0.95)';
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.arc(tipX, tipY, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
       function stepBlossomsAndSparkles(dtScale, elapsedMs, nowMs) {
         if (elapsedMs > TIMELINE.terminalEndMs && blossoms.length < 34 && Math.random() < 0.25) {
           addAmbientBlossom(
@@ -1190,9 +1288,10 @@
           drawLowerCloudBank(nowEpoch);
           drawCenteredNameReveal(elapsedMs, nowEpoch);
           drawRomanticLinesBelowName(elapsedMs, nowEpoch);
+          drawDeveloperCredit(elapsedMs, nowEpoch);
           stepBlossomsAndSparkles(dtScale, elapsedMs, nowEpoch);
 
-          if (elapsedMs > TIMELINE.notesStartMs + ROMANTIC_MESSAGES.length * TIMELINE.noteStaggerMs + 850) {
+          if (elapsedMs > TIMELINE.creditStartMs + TIMELINE.creditRevealMs + 450) {
             showTouchHintOnce();
           }
         } catch (_err) {
