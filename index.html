@@ -35,7 +35,7 @@
       touch-action: none;
     }
 
-    /* Fast macOS terminal overlay (~2.8s wall-clock + tap anywhere to skip) */
+    /* Fast wall-clock terminal overlay (~2.8s auto-transition + tap/click anywhere to skip) */
     #terminalOverlay {
       position: fixed;
       inset: 0;
@@ -46,7 +46,7 @@
       padding: 16px;
       background: radial-gradient(circle at 50% 42%, #121c3f 0%, #060918 78%);
       opacity: 1;
-      transition: opacity 0.42s ease;
+      transition: opacity 0.4s ease;
       cursor: pointer;
     }
 
@@ -143,21 +143,24 @@
       font-weight: 600;
     }
 
-    .block-cursor {
+    .glow-cursor {
       display: inline-block;
       width: 8px;
       height: 15px;
       background: #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.95), 0 0 20px rgba(125, 211, 252, 0.65);
+      border-radius: 1.5px;
       vertical-align: -2px;
       margin-left: 3px;
-      animation: blinkCursor 0.75s steps(2, start) infinite;
+      animation: glowBlink 0.72s ease-in-out infinite;
     }
 
-    @keyframes blinkCursor {
-      to { visibility: hidden; }
+    @keyframes glowBlink {
+      0%, 100% { opacity: 1; transform: scaleY(1); }
+      50% { opacity: 0.22; transform: scaleY(0.88); }
     }
 
-    /* Single top-right replay control */
+    /* Single top-right replay button */
     #replayBtn {
       position: fixed;
       top: 16px;
@@ -212,7 +215,7 @@
 </head>
 <body>
 
-  <!-- Fast Terminal Intro (~2.8s wall-clock + tap anywhere to skip) -->
+  <!-- Fast Wall-Clock Terminal Intro (~2.8s auto-transition + tap/click anywhere to skip) -->
   <div id="terminalOverlay" role="dialog" aria-label="Terminal intro">
     <div class="terminal-window">
       <div class="terminal-header">
@@ -224,7 +227,7 @@
       <div class="terminal-body">
         <div>
           <span class="prompt-label">BAZI@arr@Heart:~$</span>
-          <span id="cmdTextSpan"></span><span class="block-cursor"></span>
+          <span id="cmdTextSpan"></span><span class="glow-cursor"></span>
         </div>
         <div id="termStep1" class="log-line">Loading starry sky, clouds &amp; blossoms... <span class="status-ok">ok</span></div>
         <div id="termStep2" class="log-line">Preparing FarJana portrait &amp; stars... <span class="status-ok">ready</span></div>
@@ -257,22 +260,22 @@
         'Love u soo much 😘',
         'Umaaaaaaahhhhhhh myy maam 🫀😘'
       ];
-      const TERMINAL_CMD = 'python render_memory.py';
+      const TERMINAL_CMD = './farjana_bouu_jaaan.sh';
       const PHOTO_SRC = './1000100457.jpg';
 
-      // Wall-clock schedule (milliseconds since cycleStartTime)
+      // Wall-clock timeline offsets (milliseconds since cycleStartTime)
       const TIMELINE = {
         terminalEndMs: 2800,
         portraitStartMs: 2850,
         portraitDurationMs: 1450,
         nameStartMs: 3950,
-        nameDurationMs: 2050,
-        notesStartMs: 6050,
-        noteStaggerMs: 950,
+        nameDurationMs: 2100,
+        notesStartMs: 6100,
+        noteStaggerMs: 920,
         noteRevealMs: 1050
       };
 
-      // DOM references
+      // DOM elements
       const terminalOverlay = document.getElementById('terminalOverlay');
       const cmdTextSpan = document.getElementById('cmdTextSpan');
       const termStep1 = document.getElementById('termStep1');
@@ -284,7 +287,7 @@
       const skyCanvas = document.getElementById('skyCanvas');
       const ctx = skyCanvas.getContext('2d');
 
-      // Offscreen buffers for clean compositing
+      // Offscreen buffers for feathered compositing and left-to-right text reveals
       const portraitCanvas = document.createElement('canvas');
       const portraitCtx = portraitCanvas.getContext('2d');
 
@@ -297,24 +300,24 @@
       const measureCanvas = document.createElement('canvas');
       const measureCtx = measureCanvas.getContext('2d');
 
-      // Viewport & layout state
+      // Viewport & portrait box metrics
       let viewW = 360;
       let viewH = 640;
       let pixelRatio = 1;
-      let portraitBox = { x: 0, y: 0, w: 200, h: 232 };
+      let portraitBox = { x: 0, y: 0, w: 200, h: 240 };
 
-      // Scene entities
+      // Sky, cloud, blossom & sparkle collections
       let stars = [];
       let skyClouds = [];
       let horizonClouds = [];
       let blossoms = [];
       let sparkles = [];
 
-      // Local portrait state
+      // Local portrait image state
       let loadedPhoto = null;
       let isPhotoReady = false;
 
-      // Timing & lifecycle state
+      // Wall-clock timing & control state
       let cycleStartTime = Date.now();
       let prevFrameTime = Date.now();
       let terminalFinished = false;
@@ -342,7 +345,7 @@
           try {
             callback();
           } catch (_e) {
-            // Prevent timer errors from halting execution
+            // Keep scheduled callbacks resilient
           }
         }, Math.max(0, delayMs));
         timers.push(id);
@@ -370,7 +373,7 @@
 
         scheduleTimer(function () {
           terminalOverlay.style.display = 'none';
-        }, 440);
+        }, 420);
       }
 
       function startTerminalIntro() {
@@ -412,10 +415,10 @@
       }
 
       function updatePortraitLayout() {
-        const pw = clampNum(Math.min(viewW * 0.54, viewH * 0.25), 148, 250);
-        const ph = pw * 1.16;
+        const pw = clampNum(Math.min(viewW * 0.58, viewH * 0.27), 160, 270);
+        const ph = pw * 1.2;
         const px = viewW * 0.5 - pw * 0.5;
-        const py = clampNum(viewH * 0.072, 22, viewH * 0.105);
+        const py = clampNum(viewH * 0.066, 18, viewH * 0.098);
         portraitBox = { x: px, y: py, w: pw, h: ph };
       }
 
@@ -440,7 +443,7 @@
           y: y,
           vx: vx,
           vy: vy,
-          size: asBlossom ? (4.2 + Math.random() * 3.0) : (1.6 + Math.random() * 1.8),
+          size: asBlossom ? (4.2 + Math.random() * 3.0) : (1.7 + Math.random() * 1.8),
           angle: Math.random() * Math.PI * 2,
           vAngle: (Math.random() - 0.5) * 0.08,
           alpha: 0.96,
@@ -452,7 +455,7 @@
 
       function populateSkyAndClouds() {
         stars = [];
-        const totalStars = clampNum(Math.round((viewW * viewH) / 4200), 90, 200);
+        const totalStars = clampNum(Math.round((viewW * viewH) / 4200), 95, 205);
         for (let i = 0; i < totalStars; i++) {
           stars.push({
             x: Math.random() * viewW,
@@ -477,7 +480,7 @@
         }
 
         horizonClouds = [];
-        const baseHorizonY = viewH * 0.87;
+        const baseHorizonY = viewH * 0.875;
         for (let h = 0; h < 18; h++) {
           horizonClouds.push({
             x: ((h + 0.5) / 18) * viewW + (Math.random() - 0.5) * 28,
@@ -512,7 +515,7 @@
           updatePortraitLayout();
           populateSkyAndClouds();
         } catch (_e) {
-          // Safe resize guard
+          // Safe resize fallback
         }
       }
 
@@ -541,7 +544,7 @@
         ctx.rotate(rotation);
         ctx.globalAlpha = clampNum(alpha, 0, 1);
         ctx.shadowColor = glowColor;
-        ctx.shadowBlur = radius * 1.8;
+        ctx.shadowBlur = radius * 1.85;
 
         for (let p = 0; p < 5; p++) {
           ctx.save();
@@ -598,8 +601,8 @@
       }
 
       /**
-       * Aspect-ratio-safe full portrait reveal with golden-pink flower-cluster coalesce,
-       * wide soft feathering, and artistic silhouette fallback
+       * Aspect-ratio-safe full portrait reveal of ./1000100457.jpg with fallback silhouette,
+       * wide soft feathered night-sky blend, and golden-pink 5-petal flower & star cluster entrance.
        */
       function drawPortraitWithBlossomEntrance(elapsedMs) {
         if (elapsedMs < TIMELINE.portraitStartMs) return;
@@ -613,25 +616,38 @@
         const cx = portraitBox.x + pw * 0.5;
         const cy = portraitBox.y + ph * 0.48 + Math.sin(elapsedMs * 0.0014) * 2.0;
 
-        // Golden-pink flower clusters coalescing and blooming around the portrait
-        const clusterWave = Math.sin(clampNum(rawProgress * 1.35, 0, 1) * Math.PI);
-        const orbitRadius = (1 - eased) * pw * 0.45 + pw * 0.08;
-        const clusterCount = 16;
+        // Golden-pink 5-petal flower & star cluster entrance animation
+        const clusterWave = Math.sin(clampNum(rawProgress * 1.4, 0, 1) * Math.PI);
+        const orbitRadius = (1 - eased) * pw * 0.54 + pw * 0.11;
+        const clusterCount = 20;
 
         for (let i = 0; i < clusterCount; i++) {
-          const theta = (i / clusterCount) * Math.PI * 2 + elapsedMs * 0.0012;
-          const dist = orbitRadius * (0.45 + 0.55 * Math.sin(i * 1.7 + elapsedMs * 0.002));
+          const theta = (i / clusterCount) * Math.PI * 2 + elapsedMs * 0.0014;
+          const dist = orbitRadius * (0.45 + 0.55 * Math.sin(i * 1.75 + elapsedMs * 0.0022));
           const fx = cx + Math.cos(theta) * dist;
-          const fy = cy + Math.sin(theta) * dist * 0.88;
-          const fAlpha = clampNum((0.35 + 0.65 * clusterWave) * (1.15 - eased * 0.52), 0, 0.95);
+          const fy = cy + Math.sin(theta) * dist * 0.92;
+          const fAlpha = clampNum((0.45 + 0.55 * clusterWave) * (1.18 - eased * 0.45), 0, 0.98);
+
+          // Glowing star accent in the cluster
+          if (i % 2 === 0) {
+                ctx.save();
+            ctx.globalAlpha = fAlpha;
+            ctx.fillStyle = '#fff5cc';
+            ctx.shadowColor = 'rgba(255, 212, 130, 0.95)';
+            ctx.shadowBlur = 11;
+            ctx.beginPath();
+            ctx.arc(fx + Math.cos(theta + 0.5) * 7, fy + Math.sin(theta + 0.5) * 7, clampNum(pw * 0.018, 2.2, 3.8), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
 
           drawFivePetalBlossom(
             fx,
             fy,
-            clampNum(pw * 0.038, 4.5, 8.5),
-            theta + elapsedMs * 0.004,
+            clampNum(pw * 0.044, 5.2, 9.2),
+            theta + elapsedMs * 0.0045,
             i % 2 === 0 ? '#ffd18c' : '#ffb3e1',
-            i % 2 === 0 ? 'rgba(255, 194, 112, 0.92)' : 'rgba(255, 155, 214, 0.9)',
+            i % 2 === 0 ? 'rgba(255, 194, 112, 0.95)' : 'rgba(255, 155, 214, 0.92)',
             fAlpha
           );
         }
@@ -648,7 +664,7 @@
 
         portraitCtx.save();
         if (isPhotoReady && loadedPhoto && loadedPhoto.naturalWidth > 0 && loadedPhoto.naturalHeight > 0) {
-          // Aspect-ratio safe fit so full image is visible without thin strip slicing
+          // Aspect-ratio-safe full fit so the entire photo shows cleanly without strip cropping
           const imgRatio = loadedPhoto.naturalWidth / loadedPhoto.naturalHeight;
           const boxRatio = pw / ph;
           let drawW = pw;
@@ -667,11 +683,11 @@
           }
           portraitCtx.drawImage(loadedPhoto, drawX, drawY, drawW, drawH);
         } else {
-          // Soft artistic silhouette fallback when ./1000100457.jpg is not yet loaded
+          // Graceful fallback silhouette while loading or if image is unavailable
           const silGrad = portraitCtx.createLinearGradient(0, 0, 0, ph);
-          silGrad.addColorStop(0, 'rgba(255, 216, 186, 0.9)');
-          silGrad.addColorStop(0.55, 'rgba(232, 168, 224, 0.74)');
-          silGrad.addColorStop(1, 'rgba(130, 145, 225, 0.24)');
+          silGrad.addColorStop(0, 'rgba(255, 216, 186, 0.92)');
+          silGrad.addColorStop(0.55, 'rgba(232, 168, 224, 0.76)');
+          silGrad.addColorStop(1, 'rgba(130, 145, 225, 0.25)');
           portraitCtx.fillStyle = silGrad;
 
           portraitCtx.beginPath();
@@ -683,40 +699,40 @@
           portraitCtx.fill();
         }
 
-        // Wide soft feathering mask so edges melt smoothly into night sky & clouds
+        // Wide soft feathered mask blending edges smoothly into the night sky
         portraitCtx.globalCompositeOperation = 'destination-in';
-        const maskCx = pw * 0.5;
-        const maskCy = ph * 0.48;
-        const radialMask = portraitCtx.createRadialGradient(maskCx, maskCy, pw * 0.25, maskCx, maskCy, pw * 0.75);
+        portraitCtx.save();
+        portraitCtx.translate(pw * 0.5, ph * 0.48);
+        portraitCtx.scale(0.5, 0.48);
+        const outerR = Math.max(pw, ph) * 1.06;
+        const radialMask = portraitCtx.createRadialGradient(0, 0, outerR * 0.34, 0, 0, outerR);
         radialMask.addColorStop(0, 'rgba(0, 0, 0, 1)');
-        radialMask.addColorStop(0.78, 'rgba(0, 0, 0, 0.93)');
+        radialMask.addColorStop(0.72, 'rgba(0, 0, 0, 0.94)');
+        radialMask.addColorStop(0.9, 'rgba(0, 0, 0, 0.42)');
         radialMask.addColorStop(1, 'rgba(0, 0, 0, 0)');
         portraitCtx.fillStyle = radialMask;
-        portraitCtx.fillRect(0, 0, pw, ph);
-
-        const lowerFade = portraitCtx.createLinearGradient(0, ph * 0.74, 0, ph);
-        lowerFade.addColorStop(0, 'rgba(0, 0, 0, 1)');
-        lowerFade.addColorStop(1, 'rgba(0, 0, 0, 0.14)');
-        portraitCtx.fillStyle = lowerFade;
-        portraitCtx.fillRect(0, ph * 0.74, pw, ph * 0.26);
+        portraitCtx.beginPath();
+        portraitCtx.arc(0, 0, outerR, 0, Math.PI * 2);
+        portraitCtx.fill();
+        portraitCtx.restore();
         portraitCtx.restore();
 
-        // Warm golden-pink aura behind portrait
+        // Warm golden-pink glow behind the portrait
         for (let b = 0; b < 3; b++) {
           const ang = b * 2.1 + elapsedMs * 0.0005;
           const bx = cx + Math.cos(ang) * pw * 0.22;
           const by = cy + Math.sin(ang) * ph * 0.16;
-          const aura = ctx.createRadialGradient(bx, by, 4, bx, by, pw * 0.42);
-          aura.addColorStop(0, 'rgba(255, 196, 140, ' + (0.28 * eased) + ')');
-          aura.addColorStop(0.6, 'rgba(255, 152, 198, ' + (0.12 * eased) + ')');
+          const aura = ctx.createRadialGradient(bx, by, 4, bx, by, pw * 0.45);
+          aura.addColorStop(0, 'rgba(255, 196, 140, ' + (0.3 * eased) + ')');
+          aura.addColorStop(0.6, 'rgba(255, 152, 198, ' + (0.14 * eased) + ')');
           aura.addColorStop(1, 'rgba(255, 152, 198, 0)');
           ctx.fillStyle = aura;
           ctx.beginPath();
-          ctx.arc(bx, by, pw * 0.42, 0, Math.PI * 2);
+          ctx.arc(bx, by, pw * 0.45, 0, Math.PI * 2);
           ctx.fill();
         }
 
-        const scale = 0.85 + 0.15 * eased;
+        const scale = 0.88 + 0.12 * eased;
         const drawW = pw * scale;
         const drawH = ph * scale;
         ctx.save();
@@ -749,16 +765,16 @@
       }
 
       /**
-       * Computes centered geometry for "FarJana" strictly within <= 70% screen width
+       * Computes centered geometry for "FarJana" strictly within <= 68% screen width
        */
       function getCenteredNameGeometry() {
-        const maxNameWidth = Math.max(110, viewW * 0.70);
+        const maxNameWidth = Math.max(105, viewW * 0.68);
         const scriptFont = '"Snell Roundhand", "Brush Script MT", "Apple Chancery", "Segoe Script", cursive';
-        let fontSize = Math.round(clampNum(viewW * 0.122, 22, 50));
+        let fontSize = Math.round(clampNum(viewW * 0.118, 22, 48));
 
-        for (let step = 0; step < 10; step++) {
+        for (let step = 0; step < 12; step++) {
           measureCtx.font = 'italic 600 ' + fontSize + 'px ' + scriptFont;
-          const measured = measureCtx.measureText(TARGET_NAME).width || (fontSize * 3.4);
+          const measured = measureCtx.measureText(TARGET_NAME).width || (fontSize * 3.3);
           if (measured <= maxNameWidth || fontSize <= 18) {
             break;
           }
@@ -766,13 +782,13 @@
         }
 
         measureCtx.font = 'italic 600 ' + fontSize + 'px ' + scriptFont;
-        const fittedTextWidth = Math.min(maxNameWidth, measureCtx.measureText(TARGET_NAME).width || (fontSize * 3.4));
-        const boxW = Math.ceil(clampNum(fittedTextWidth + fontSize * 0.75, 110, viewW * 0.84));
+        const fittedTextWidth = Math.min(maxNameWidth, measureCtx.measureText(TARGET_NAME).width || (fontSize * 3.3));
+        const boxW = Math.ceil(clampNum(fittedTextWidth + fontSize * 0.72, 110, viewW * 0.82));
         const boxH = Math.ceil(fontSize * 1.52);
         const centerX = viewW * 0.5;
         const boxLeft = Math.round(centerX - boxW * 0.5);
         const boxTop = Math.round(
-          clampNum(portraitBox.y + portraitBox.h + fontSize * 0.22, viewH * 0.36, viewH * 0.49)
+          clampNum(portraitBox.y + portraitBox.h + fontSize * 0.24, viewH * 0.37, viewH * 0.5)
         );
 
         return {
@@ -788,10 +804,51 @@
       }
 
       /**
-       * Center-aligned cursive reveal of "FarJana" with warm-white core,
-       * golden-pink aura, and star/blossom pen tip
+       * Draws a graceful curve of glowing stars & 5-petal blossoms from below the portrait
+       * to the active left-to-right cursive pen tip of "FarJana".
        */
-      function drawCenteredNameReveal(elapsedMs) {
+      function drawTrailFromPortraitToTip(startX, startY, tipX, tipY, progress, nowMs) {
+        const steps = 14;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          // Smooth quadratic arc curving slightly left then sweeping to the pen tip
+          const ctrlX = (startX + tipX) * 0.5 - viewW * 0.08 * (1 - t);
+          const ctrlY = (startY + tipY) * 0.5;
+          const inv = 1 - t;
+          const px = inv * inv * startX + 2 * inv * t * ctrlX + t * t * tipX;
+          const py = inv * inv * startY + 2 * inv * t * ctrlY + t * t * tipY + Math.sin(nowMs * 0.005 + i) * 2.2;
+          const fadeIn = clampNum((progress * (steps + 2) - i) / 3.2, 0, 1);
+          if (fadeIn <= 0.02) continue;
+
+          if (i % 2 === 0) {
+            ctx.save();
+            ctx.globalAlpha = fadeIn * 0.92;
+            ctx.fillStyle = '#fff5cf';
+            ctx.shadowColor = 'rgba(255, 215, 130, 0.95)';
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.arc(px, py, 2.3 + (i / steps) * 1.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          } else {
+            drawFivePetalBlossom(
+              px,
+              py,
+              4.2 + (i / steps) * 2.4,
+              nowMs * 0.004 + i * 0.6,
+              i % 4 === 1 ? '#ffb6e3' : '#ffd596',
+              'rgba(255, 178, 224, 0.9)',
+              fadeIn * 0.92
+            );
+          }
+        }
+      }
+
+      /**
+       * Centered cursive reveal of "FarJana" (<= 68% width) guided left-to-right
+       * by glowing stars and blossoms with a trail from below the portrait to the pen tip.
+       */
+      function drawCenteredNameReveal(elapsedMs, nowMs) {
         if (elapsedMs < TIMELINE.nameStartMs) return;
 
         const rawProg = clampNum((elapsedMs - TIMELINE.nameStartMs) / TIMELINE.nameDurationMs, 0, 1);
@@ -816,13 +873,13 @@
         nameCtx.textAlign = 'center';
         nameCtx.textBaseline = 'middle';
 
-        // Golden-pink aura layer
+        // Warm golden-pink outer aura
         nameCtx.shadowColor = 'rgba(255, 198, 128, 0.92)';
         nameCtx.shadowBlur = 18;
         nameCtx.fillStyle = '#fff0d4';
         nameCtx.fillText(TARGET_NAME, geo.boxW * 0.5, geo.textY);
 
-        // Warm-white core layer
+        // Luminous core stroke/fill
         nameCtx.shadowColor = 'rgba(255, 248, 224, 0.96)';
         nameCtx.shadowBlur = 6;
         nameCtx.fillStyle = '#ffffff';
@@ -849,10 +906,14 @@
 
         ctx.drawImage(nameCanvas, geo.boxLeft, geo.boxTop, geo.boxW, geo.boxH);
 
-        // Star & blossom leading pen tip
+        // Trail from below portrait to the active pen tip during writing
         if (progress > 0.01 && progress < 0.995) {
           const tipX = geo.boxLeft + revealX;
-          const tipY = geo.boxTop + geo.textY + Math.sin(elapsedMs * 0.012) * (geo.fontSize * 0.08);
+          const tipY = geo.boxTop + geo.textY + Math.sin(nowMs * 0.012) * (geo.fontSize * 0.08);
+          const trailStartX = portraitBox.x + portraitBox.w * 0.5;
+          const trailStartY = portraitBox.y + portraitBox.h * 0.88;
+
+          drawTrailFromPortraitToTip(trailStartX, trailStartY, tipX, tipY, progress, nowMs);
 
           ctx.save();
           ctx.globalAlpha = 0.96;
@@ -868,7 +929,7 @@
             tipX + 4,
             tipY - 3,
             clampNum(geo.fontSize * 0.16, 4.5, 8.5),
-            elapsedMs * 0.006,
+            nowMs * 0.006,
             '#ffb5e2',
             'rgba(255, 175, 224, 0.95)',
             0.95
@@ -905,7 +966,7 @@
       }
 
       /**
-       * Three romantic lines below "FarJana" cleanly positioned above lower cloud bank
+       * Renders the three romantic lines neatly spaced below "FarJana" and above the lower cloud bank
        */
       function drawRomanticLinesBelowName(elapsedMs, nowMs) {
         if (elapsedMs < TIMELINE.notesStartMs) return;
@@ -914,7 +975,7 @@
         const maxLineWidth = Math.max(150, viewW * 0.84);
         const cloudCeilingY = viewH * 0.83;
         const startY = nameGeo.boxTop + nameGeo.boxH + Math.max(10, nameGeo.fontSize * 0.25);
-        const availableHeight = Math.max(66, cloudCeilingY - startY);
+        const availableHeight = Math.max(68, cloudCeilingY - startY);
 
         let lineFontSize = Math.round(clampNum(viewW * 0.044, 13.5, 21.5));
         let wrappedGroups = [];
@@ -1127,7 +1188,7 @@
           drawNightSkyAndUpperClouds(nowEpoch);
           drawPortraitWithBlossomEntrance(elapsedMs);
           drawLowerCloudBank(nowEpoch);
-          drawCenteredNameReveal(elapsedMs);
+          drawCenteredNameReveal(elapsedMs, nowEpoch);
           drawRomanticLinesBelowName(elapsedMs, nowEpoch);
           stepBlossomsAndSparkles(dtScale, elapsedMs, nowEpoch);
 
@@ -1135,7 +1196,7 @@
             showTouchHintOnce();
           }
         } catch (_err) {
-          // Keep animation loop alive safely
+          // Keep animation loop running smoothly
         }
 
         requestAnimationFrame(renderFrame);
@@ -1193,7 +1254,7 @@
         }
       }, { passive: true });
 
-      // Initialization
+      // Initialize viewport, photo load, terminal intro, and frame loop
       handleResize();
       beginPhotoLoad();
       startTerminalIntro();
@@ -1202,4 +1263,3 @@
   </script>
 </body>
 </html>
-    
