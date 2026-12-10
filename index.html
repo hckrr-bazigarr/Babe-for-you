@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FarJana - Starry Sky &amp; Blossom Reveal</title>
+  <style>
+    /* Full-viewport base styles with zero external dependencies */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      min-height: 100dvh;
+      overflow: hidden;
+      background-color: #060918;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    /* Interactive night sky canvas */
+    #skyCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    /* Terminal intro overlay (~0s to ~2.8s + tap-to-skip) */
+    #terminalScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at 50% 42%, #111836 0%, #060918 78%);
+      opacity: 1;
+      transition: opacity 0.4s ease;
+      cursor: pointer;
+    }
+
+    #terminalScreen.hidden-fade {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .term-card {
+      width: 100%;
+      max-width: 520px;
+      background: rgba(13, 18, 34, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      box-shadow: 0 22px 58px rgba(0, 0, 0, 0.82);
+      overflow: hidden;
+    }
+
+    .term-bar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .dot-red { background: #ff5f56; }
+    .dot-yellow { background: #ffbd2e; }
+    .dot-green { background: #27c93f; }
+
+    .term-title {
+      margin-left: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .term-content {
+      padding: 18px 16px 20px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13.5px;
+      line-height: 1.72;
+      color: #e2e8f0;
+    }
+
+    .prompt-user {
+      color: #38bdf8;
+      font-weight: 600;
+    }
+
+    .term-line {
+      margin-top: 6px;
+      color: #cbd5e1;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .term-line.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .term-highlight {
+      margin-top: 10px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      opacity: 0;
+      transform: translateY(5px);
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+
+    .term-highlight.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .ok-tag {
+      color: #4ade80;
+      font-weight: 600;
+    }
+
+    .cursor-bar {
+      display: inline-block;
+      width: 8px;
+      height: 15px;
+      background: #38bdf8;
+      vertical-align: -2px;
+      margin-left: 3px;
+      animation: blinkCursor 0.75s steps(2, start) infinite;
+    }
+
+    @keyframes blinkCursor {
+      to { visibility: hidden; }
+    }
+
+    /* Single top-right replay button */
+    #replayButton {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 15;
+      width: 40px;
+      height: 40px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(18, 25, 52, 0.68);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.2s ease, background-color 0.2s ease;
+    }
+
+    #replayButton:hover {
+      background: rgba(37, 50, 96, 0.9);
+      transform: scale(1.06);
+    }
+
+    #replayButton:active {
+      transform: scale(0.94);
+    }
+
+    /* Subtle touch hint badge */
+    #touchHint {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translate(-50%, 8px);
+      z-index: 15;
+      pointer-events: none;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.92);
+      background: rgba(17, 24, 51, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    #touchHint.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Terminal Intro (~0s to ~2.8s + tap anywhere to skip) -->
+  <div id="terminalScreen" role="dialog" aria-label="Terminal intro">
+    <div class="term-card">
+      <div class="term-bar">
+        <span class="dot dot-red"></span>
+        <span class="dot dot-yellow"></span>
+        <span class="dot dot-green"></span>
+        <span class="term-title">BAZI@arr@Heart — farjana_sky.sh</span>
+      </div>
+      <div class="term-content">
+        <div>
+          <span class="prompt-user">BAZI@arr@Heart:~$</span>
+          <span id="typedCmd"></span><span class="cursor-bar"></span>
+        </div>
+        <div id="termLine1" class="term-line">Loading midnight stars &amp; clouds... <span class="ok-tag">ok</span></div>
+        <div id="termLine2" class="term-line">Blending portrait &amp; blossoms... <span class="ok-tag">ok</span></div>
+        <div id="termLine3" class="term-highlight">My brain at 2am.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Starry Sky & Blossom Reveal Canvas -->
+  <canvas id="skyCanvas"></canvas>
+
+  <!-- Single Top-Right Replay Button -->
+  <button id="replayButton" type="button" aria-label="Replay animation" title="Replay">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+      <path d="M3 3v5h5"></path>
+    </svg>
+  </button>
+
+  <!-- Subtle Touch Hint -->
+  <div id="touchHint">Touch or move across the sky ✨</div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const NAME_TEXT = 'FarJana';
+      const ROMANTIC_LINES = [
+        'I love my Bouu Jaaan ~',
+        'Love u soo much 😘',
+        'Umaaaaaaahhhhhhh myy maam 🫀😘'
+      ];
+      const CMD_TEXT = 'python3 farjana_sky.py';
+      const PHOTO_PATH = './1000100457.jpg';
+
+      // Wall-clock relative offsets (ms from cycleStartEpoch)
+      const CYCLE = {
+        terminalEndMs: 2800,
+        portraitStartMs: 2850,
+        portraitDurationMs: 1350,
+        nameStartMs: 3850,
+        nameDurationMs: 1950,
+        noteStartMs: 5850,
+        noteStaggerMs: 950,
+        noteLineDurationMs: 1050
+      };
+
+      const terminalScreen = document.getElementById('terminalScreen');
+      const typedCmd = document.getElementById('typedCmd');
+      const termLine1 = document.getElementById('termLine1');
+      const termLine2 = document.getElementById('termLine2');
+      const termLine3 = document.getElementById('termLine3');
+      const replayButton = document.getElementById('replayButton');
+      const touchHint = document.getElementById('touchHint');
+
+      const canvas = document.getElementById('skyCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const portraitBuf = document.createElement('canvas');
+      const portraitBufCtx = portraitBuf.getContext('2d');
+
+      const nameBuf = document.createElement('canvas');
+      const nameBufCtx = nameBuf.getContext('2d');
+
+      const noteBuf = document.createElement('canvas');
+      const noteBufCtx = noteBuf.getContext('2d');
+
+      let width = 360;
+      let height = 640;
+      let dpr = 1;
+      let portraitRect = { x: 0, y: 0, w: 200, h: 224 };
+
+      let stars = [];
+      let upperClouds = [];
+      let lowerClouds = [];
+      let blossoms = [];
+      let sparkles = [];
+
+      let photoImg = null;
+      let photoLoaded = false;
+
+      let cycleStartEpoch = Date.now();
+      let lastFrameEpoch = Date.now();
+      let terminalDismissed = false;
+      let hintTriggered = false;
+      let scheduledTimers = [];
+
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      function easeOutCubic(t) {
+        const c = clamp(t, 0, 1);
+        return 1 - Math.pow(1 - c, 3);
+      }
+
+      function clearScheduledTimers() {
+        for (let i = 0; i < scheduledTimers.length; i++) {
+          clearTimeout(scheduledTimers[i]);
+        }
+        scheduledTimers = [];
+      }
+
+      function addTimer(fn, delayMs) {
+        const id = setTimeout(function () {
+          try {
+            fn();
+          } catch (_e) {
+            // Safe timer guard
+          }
+        }, Math.max(0, delayMs));
+        scheduledTimers.push(id);
+        return id;
+      }
+
+      function triggerTouchHint() {
+        if (hintTriggered) return;
+        hintTriggered = true;
+        touchHint.classList.add('show');
+        addTimer(function () {
+          touchHint.classList.remove('show');
+        }, 2800);
+      }
+
+      function dismissTerminalImmediately() {
+        if (terminalDismissed) return;
+        terminalDismissed = true;
+        terminalScreen.classList.add('hidden-fade');
+
+        const elapsed = Date.now() - cycleStartEpoch;
+        if (elapsed < CYCLE.portraitStartMs) {
+          cycleStartEpoch = Date.now() - CYCLE.portraitStartMs;
+        }
+
+        addTimer(function () {
+          terminalScreen.style.display = 'none';
+        }, 420);
+      }
+
+      function startTerminalSequence() {
+        clearScheduledTimers();
+        terminalDismissed = false;
+        typedCmd.textContent = '';
+        termLine1.classList.remove('visible');
+        termLine2.classList.remove('visible');
+        termLine3.classList.remove('visible');
+        terminalScreen.style.display = 'flex';
+        terminalScreen.classList.remove('hidden-fade');
+
+        for (let i = 1; i <= CMD_TEXT.length; i++) {
+          (function (len) {
+            addTimer(function () {
+              if (!terminalDismissed) {
+                typedCmd.textContent = CMD_TEXT.slice(0, len);
+              }
+            }, len * 38);
+          })(i);
+        }
+
+        addTimer(function () {
+          if (!terminalDismissed) termLine1.classList.add('visible');
+        }, 900);
+
+        addTimer(function () {
+          if (!terminalDismissed) termLine2.classList.add('visible');
+        }, 1450);
+
+        addTimer(function () {
+          if (!terminalDismissed) termLine3.classList.add('visible');
+        }, 1950);
+
+        // Guaranteed wall-clock transition at ~2800ms
+        addTimer(function () {
+          dismissTerminalImmediately();
+        }, CYCLE.terminalEndMs);
+      }
+
+      function computePortraitRect() {
+        const pw = clamp(Math.min(width * 0.54, height * 0.27), 140, 270);
+        const ph = pw * 1.12;
+        const px = width * 0.5 - pw * 0.5;
+        const py = clamp(height * 0.085, 28, height * 0.13);
+        portraitRect = { x: px, y: py, w: pw, h: ph };
+      }
+
+      function spawnBlossom(x, y, randomAlpha) {
+        const isPink = Math.random() > 0.3;
+        blossoms.push({
+          x: x,
+          y: y,
+          vx: (Math.random() - 0.5) * 0.45,
+          vy: -0.25 - Math.random() * 0.5,
+          size: 4.2 + Math.random() * 4.2,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.04,
+          alpha: randomAlpha ? (0.25 + Math.random() * 0.6) : 0.92,
+          decay: 0.004 + Math.random() * 0.004,
+          isPink: isPink
+        });
+      }
+
+      function spawnSparkle(x, y, vx, vy, isFlower) {
+        sparkles.push({
+          x: x,
+          y: y,
+          vx: vx,
+          vy: vy,
+          size: isFlower ? (4.0 + Math.random() * 3.2) : (1.6 + Math.random() * 1.8),
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.08,
+          alpha: 0.96,
+          decay: 0.016 + Math.random() * 0.01,
+          isFlower: isFlower,
+          isPink: Math.random() > 0.35
+        });
+      }
+
+      function initSkyObjects() {
+        stars = [];
+        const starCount = clamp(Math.round((width * height) / 4200), 90, 200);
+        for (let i = 0; i < starCount; i++) {
+          stars.push({
+            x: Math.random() * width,
+            y: Math.random() * height * 0.88,
+            r: 0.7 + Math.random() * 1.8,
+            phase: Math.random() * Math.PI * 2,
+            speed: 0.0016 + Math.random() * 0.003,
+            tint: i % 6 === 0 ? '#ffd6ee' : (i % 5 === 0 ? '#ffe8b5' : '#ffffff')
+          });
+        }
+
+        upperClouds = [];
+        for (let c = 0; c < 7; c++) {
+          upperClouds.push({
+            x: (c / 6) * width + (Math.random() - 0.5) * 70,
+            y: height * (0.09 + (c % 3) * 0.1),
+            rx: width * (0.16 + Math.random() * 0.09),
+            ry: height * (0.03 + Math.random() * 0.02),
+            drift: (Math.random() - 0.5) * 0.16,
+            alpha: 0.07 + Math.random() * 0.06
+          });
+        }
+
+        lowerClouds = [];
+        const baseY = height * 0.86;
+        for (let b = 0; b < 18; b++) {
+          lowerClouds.push({
+            x: ((b + 0.5) / 18) * width + (Math.random() - 0.5) * 28,
+            y: baseY + Math.sin(b * 1.3) * 12 + (Math.random() - 0.5) * 10,
+            rx: width * (0.09 + Math.random() * 0.06),
+            ry: height * (0.05 + Math.random() * 0.04),
+            drift: (Math.random() - 0.5) * 0.2,
+            alpha: 0.24 + Math.random() * 0.14
+          });
+        }
+
+        blossoms = [];
+        for (let k = 0; k < 26; k++) {
+          spawnBlossom(
+            portraitRect.x + Math.random() * portraitRect.w,
+            portraitRect.y + Math.random() * portraitRect.h,
+            true
+          );
+        }
+      }
+
+      function resizeCanvas() {
+        try {
+          width = Math.max(320, window.innerWidth || 360);
+          height = Math.max(480, window.innerHeight || 640);
+          dpr = clamp(window.devicePixelRatio || 1, 1, 2);
+
+          canvas.width = Math.round(width * dpr);
+          canvas.height = Math.round(height * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          computePortraitRect();
+          initSkyObjects();
+        } catch (_e) {
+          // Safe resize fallback
+        }
+      }
+
+      function loadPhoto() {
+        try {
+          const img = new Image();
+          img.onload = function () {
+            photoImg = img;
+            photoLoaded = true;
+          };
+          img.onerror = function () {
+            photoImg = null;
+            photoLoaded = false;
+          };
+          img.src = PHOTO_PATH;
+        } catch (_e) {
+          photoImg = null;
+          photoLoaded = false;
+        }
+      }
+
+      function drawBlossom(x, y, radius, angle, fillMain, glowColor, alpha) {
+        if (alpha <= 0.01) return;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.globalAlpha = clamp(alpha, 0, 1);
+        ctx.shadowColor = glowColor;
+        ctx.shadowBlur = radius * 1.8;
+
+        for (let p = 0; p < 5; p++) {
+          ctx.save();
+          ctx.rotate((p * Math.PI * 2) / 5);
+          ctx.fillStyle = fillMain;
+          ctx.beginPath();
+          ctx.ellipse(0, -radius * 0.58, radius * 0.34, radius * 0.62, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.fillStyle = '#fff3b0';
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawSkyAndUpperClouds(nowMs) {
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+        skyGrad.addColorStop(0.0, '#070b1e');
+        skyGrad.addColorStop(0.52, '#131d47');
+        skyGrad.addColorStop(0.86, '#273873');
+        skyGrad.addColorStop(1.0, '#3b4e94');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        for (let i = 0; i < stars.length; i++) {
+          const s = stars[i];
+          const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(nowMs * s.speed + s.phase));
+          ctx.save();
+          ctx.globalAlpha = twinkle;
+          ctx.fillStyle = s.tint;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (let c = 0; c < upperClouds.length; c++) {
+          const cl = upperClouds[c];
+          cl.x += cl.drift;
+          if (cl.x - cl.rx > width + 60) cl.x = -cl.rx - 40;
+          if (cl.x + cl.rx < -60) cl.x = width + cl.rx + 40;
+
+          const grad = ctx.createRadialGradient(cl.x, cl.y, cl.ry * 0.1, cl.x, cl.y, cl.rx);
+          grad.addColorStop(0, 'rgba(176, 198, 255, ' + cl.alpha + ')');
+          grad.addColorStop(1, 'rgba(176, 198, 255, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.ellipse(cl.x, cl.y, cl.rx, cl.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawFeatheredPortrait(elapsedMs) {
+        if (elapsedMs < CYCLE.portraitStartMs) return;
+
+        const revealT = easeOutCubic((elapsedMs - CYCLE.portraitStartMs) / CYCLE.portraitDurationMs);
+        if (revealT <= 0.01) return;
+
+        const pw = Math.round(portraitRect.w);
+        const ph = Math.round(portraitRect.h);
+        const px = portraitRect.x;
+        const py = portraitRect.y + Math.sin(elapsedMs * 0.0014) * 2.5;
+
+        const targetW = Math.ceil(pw * dpr);
+        const targetH = Math.ceil(ph * dpr);
+        if (portraitBuf.width !== targetW || portraitBuf.height !== targetH) {
+          portraitBuf.width = targetW;
+          portraitBuf.height = targetH;
+        }
+
+        portraitBufCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        portraitBufCtx.clearRect(0, 0, pw, ph);
+
+        portraitBufCtx.save();
+        if (photoLoaded && photoImg && photoImg.naturalWidth > 0 && photoImg.naturalHeight > 0) {
+          const imgRatio = photoImg.naturalWidth / photoImg.naturalHeight;
+          const boxRatio = pw / ph;
+          let drawW = pw;
+          let drawH = ph;
+          let ox = 0;
+          let oy = 0;
+
+          if (imgRatio > boxRatio) {
+            drawH = ph;
+            drawW = ph * imgRatio;
+            ox = (pw - drawW) * 0.5;
+          } else {
+            drawW = pw;
+            drawH = pw / imgRatio;
+            oy = (ph - drawH) * 0.5;
+          }
+          portraitBufCtx.drawImage(photoImg, ox, oy, drawW, drawH);
+        } else {
+          // Soft artistic silhouette fallback when ./1000100457.jpg is absent in preview
+          const bodyGrad = portraitBufCtx.createLinearGradient(0, 0, 0, ph);
+          bodyGrad.addColorStop(0, 'rgba(255, 214, 184, 0.88)');
+          bodyGrad.addColorStop(0.55, 'rgba(232, 168, 224, 0.72)');
+          bodyGrad.addColorStop(1, 'rgba(130, 145, 225, 0.25)');
+          portraitBufCtx.fillStyle = bodyGrad;
+
+          portraitBufCtx.beginPath();
+          portraitBufCtx.arc(pw * 0.5, ph * 0.34, pw * 0.19, 0, Math.PI * 2);
+          portraitBufCtx.fill();
+
+          portraitBufCtx.beginPath();
+          portraitBufCtx.ellipse(pw * 0.5, ph * 0.74, pw * 0.33, ph * 0.26, 0, Math.PI, Math.PI * 2);
+          portraitBufCtx.fill();
+        }
+
+        // Feathered radial + bottom cloud blend mask (no hard edges or straight cut lines)
+        portraitBufCtx.globalCompositeOperation = 'destination-in';
+        const cx = pw * 0.5;
+              const cy = ph * 0.45;
+        const radGrad = portraitBufCtx.createRadialGradient(cx, cy, pw * 0.14, cx, cy, pw * 0.56);
+        radGrad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+        radGrad.addColorStop(0.72, 'rgba(0, 0, 0, 0.76)');
+        radGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        portraitBufCtx.fillStyle = radGrad;
+        portraitBufCtx.fillRect(0, 0, pw, ph);
+
+        const bottomFade = portraitBufCtx.createLinearGradient(0, ph * 0.52, 0, ph);
+        bottomFade.addColorStop(0, 'rgba(0, 0, 0, 1)');
+        bottomFade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        portraitBufCtx.fillStyle = bottomFade;
+        portraitBufCtx.fillRect(0, ph * 0.52, pw, ph * 0.48);
+        portraitBufCtx.restore();
+
+        // Warm golden-peach glow bursts behind portrait
+        const burstCx = px + pw * 0.5;
+        const burstCy = py + ph * 0.46;
+        for (let b = 0; b < 3; b++) {
+          const angle = b * 2.1 + elapsedMs * 0.0005;
+          const bx = burstCx + Math.cos(angle) * pw * 0.24;
+          const by = burstCy + Math.sin(angle) * ph * 0.18;
+          const bGrad = ctx.createRadialGradient(bx, by, 4, bx, by, pw * 0.38);
+          bGrad.addColorStop(0, 'rgba(255, 196, 140, ' + (0.24 * revealT) + ')');
+          bGrad.addColorStop(0.6, 'rgba(255, 152, 198, ' + (0.11 * revealT) + ')');
+          bGrad.addColorStop(1, 'rgba(255, 152, 198, 0)');
+          ctx.fillStyle = bGrad;
+          ctx.beginPath();
+          ctx.arc(bx, by, pw * 0.38, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.save();
+        ctx.globalAlpha = revealT;
+        ctx.drawImage(portraitBuf, px, py, pw, ph);
+        ctx.restore();
+      }
+
+      function drawLowerCloudBank(nowMs) {
+        for (let i = 0; i < lowerClouds.length; i++) {
+          const cl = lowerClouds[i];
+          cl.x += cl.drift;
+          if (cl.x - cl.rx > width + 50) cl.x = -cl.rx - 30;
+          if (cl.x + cl.rx < -50) cl.x = width + cl.rx + 30;
+
+          const grad = ctx.createRadialGradient(cl.x, cl.y, cl.ry * 0.15, cl.x, cl.y, cl.rx);
+          grad.addColorStop(0, 'rgba(136, 156, 232, ' + cl.alpha + ')');
+          grad.addColorStop(1, 'rgba(136, 156, 232, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.ellipse(cl.x, cl.y, cl.rx, cl.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const bankGrad = ctx.createLinearGradient(0, height * 0.85, 0, height);
+        bankGrad.addColorStop(0, 'rgba(84, 106, 188, 0)');
+        bankGrad.addColorStop(1, 'rgba(98, 120, 204, ' + (0.28 + 0.04 * Math.sin(nowMs * 0.0015)) + ')');
+        ctx.fillStyle = bankGrad;
+        ctx.fillRect(0, height * 0.85, width, height * 0.15);
+      }
+
+      /**
+       * Compute exact centered bounding box so 'FarJana' fits within <= 72% of width
+       */
+      function getNameBoxMetrics() {
+        const maxWidth = Math.max(120, width * 0.72);
+        const fontStack = '"Snell Roundhand", "Brush Script MT", "Apple Chancery", "Segoe Script", cursive';
+        let fontSize = Math.round(clamp(width * 0.125, 24, 52));
+        const probeCtx = document.createElement('canvas').getContext('2d');
+
+        for (let iter = 0; iter < 10; iter++) {
+          probeCtx.font = 'italic 600 ' + fontSize + 'px ' + fontStack;
+          const measured = probeCtx.measureText(NAME_TEXT).width || (fontSize * 3.4);
+          if (measured <= maxWidth || fontSize <= 18) {
+            break;
+          }
+          fontSize = Math.max(18, Math.floor(fontSize * (maxWidth / measured) * 0.96));
+        }
+
+        probeCtx.font = 'italic 600 ' + fontSize + 'px ' + fontStack;
+        const textWidth = Math.min(maxWidth, probeCtx.measureText(NAME_TEXT).width || (fontSize * 3.4));
+        const boxW = Math.ceil(clamp(textWidth + fontSize * 0.8, 110, width * 0.86));
+        const boxH = Math.ceil(fontSize * 1.55);
+        const centerX = width * 0.5;
+        const boxLeft = Math.round(centerX - boxW * 0.5);
+        const boxTop = Math.round(clamp(portraitRect.y + portraitRect.h - fontSize * 0.15, height * 0.36, height * 0.48));
+
+        return {
+          fontSize: fontSize,
+          fontStack: fontStack,
+          boxW: boxW,
+          boxH: boxH,
+          boxLeft: boxLeft,
+          boxTop: boxTop,
+          centerX: centerX,
+          textY: boxH * 0.54
+        };
+      }
+
+      /**
+       * Draw centered 'FarJana' handwriting left-to-right with warm gold/pink glow
+       * and leading star + blossom tip
+       */
+      function drawCenteredStarBlossomName(elapsedMs) {
+        if (elapsedMs < CYCLE.nameStartMs) return;
+
+        const rawProg = clamp((elapsedMs - CYCLE.nameStartMs) / CYCLE.nameDurationMs, 0, 1);
+        if (rawProg <= 0) return;
+
+        const prog = easeOutCubic(rawProg);
+        const m = getNameBoxMetrics();
+        const targetW = Math.ceil(m.boxW * dpr);
+        const targetH = Math.ceil(m.boxH * dpr);
+
+        if (nameBuf.width !== targetW || nameBuf.height !== targetH) {
+          nameBuf.width = targetW;
+          nameBuf.height = targetH;
+        }
+
+        nameBufCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        nameBufCtx.clearRect(0, 0, m.boxW, m.boxH);
+
+        const fontSpec = 'italic 600 ' + m.fontSize + 'px ' + m.fontStack;
+        nameBufCtx.save();
+        nameBufCtx.font = fontSpec;
+        nameBufCtx.textAlign = 'center';
+        nameBufCtx.textBaseline = 'middle';
+
+        nameBufCtx.shadowColor = 'rgba(255, 198, 128, 0.92)';
+        nameBufCtx.shadowBlur = 18;
+        nameBufCtx.fillStyle = '#fff0d4';
+        nameBufCtx.fillText(NAME_TEXT, m.boxW * 0.5, m.textY);
+
+        nameBufCtx.shadowColor = 'rgba(255, 246, 216, 0.96)';
+        nameBufCtx.shadowBlur = 6;
+        nameBufCtx.fillStyle = '#ffffff';
+        nameBufCtx.fillText(NAME_TEXT, m.boxW * 0.5, m.textY);
+
+        const measuredW = Math.min(m.boxW - 16, nameBufCtx.measureText(NAME_TEXT).width || (m.boxW * 0.7));
+        const leftEdge = m.boxW * 0.5 - measuredW * 0.5 - 8;
+        const spanW = measuredW + 16;
+        const revealX = leftEdge + spanW * prog;
+
+        if (prog < 1) {
+          nameBufCtx.globalCompositeOperation = 'destination-in';
+          const feather = Math.max(14, m.fontSize * 0.45);
+          const maskGrad = nameBufCtx.createLinearGradient(
+            Math.max(0, revealX - feather), 0,
+            Math.min(m.boxW, revealX + 4), 0
+          );
+          maskGrad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+          maskGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          nameBufCtx.fillStyle = maskGrad;
+          nameBufCtx.fillRect(0, 0, m.boxW, m.boxH);
+        }
+        nameBufCtx.restore();
+
+        ctx.save();
+        ctx.drawImage(nameBuf, m.boxLeft, m.boxTop, m.boxW, m.boxH);
+        ctx.restore();
+
+        if (prog > 0.01 && prog < 0.995) {
+          const tipX = m.boxLeft + revealX;
+          const tipY = m.boxTop + m.textY + Math.sin(elapsedMs * 0.012) * (m.fontSize * 0.08);
+
+          ctx.save();
+          ctx.globalAlpha = 0.96;
+          ctx.fillStyle = '#fff6cc';
+          ctx.shadowColor = 'rgba(255, 214, 138, 0.95)';
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(tipX, tipY, clamp(m.fontSize * 0.09, 3.2, 5.5), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          drawBlossom(
+            tipX + 4,
+            tipY - 3,
+            clamp(m.fontSize * 0.16, 4.5, 8.5),
+            elapsedMs * 0.006,
+            '#ffb5e2',
+            'rgba(255, 175, 224, 0.95)',
+            0.95
+          );
+
+          if (Math.random() < 0.65) {
+            spawnSparkle(
+              tipX,
+              tipY,
+              -0.4 - Math.random() * 0.7,
+              (Math.random() - 0.5) * 0.75,
+              Math.random() < 0.5
+            );
+          }
+        }
+      }
+
+      function wrapLine(measureCtx, text, maxWidth) {
+        const words = text.split(' ');
+        const out = [];
+        let line = '';
+        for (let i = 0; i < words.length; i++) {
+          const w = words[i];
+          const candidate = line ? (line + ' ' + w) : w;
+          if (!line || (measureCtx.measureText(candidate).width || 0) <= maxWidth) {
+            line = candidate;
+          } else {
+            out.push(line);
+            line = w;
+          }
+        }
+        if (line) out.push(line);
+        return out;
+      }
+
+      /**
+       * Draw the three romantic lines directly below 'FarJana' above the lower clouds
+       */
+      function drawRomanticLines(elapsedMs, nowMs) {
+        if (elapsedMs < CYCLE.noteStartMs) return;
+
+        const nameM = getNameBoxMetrics();
+        const maxTextWidth = Math.max(150, width * 0.84);
+        const safeBottomY = height * 0.84;
+        const startY = nameM.boxTop + nameM.boxH + Math.max(8, nameM.fontSize * 0.22);
+        const availH = Math.max(64, safeBottomY - startY);
+
+        let fontSize = Math.round(clamp(width * 0.045, 14, 22));
+        const measureCtx = document.createElement('canvas').getContext('2d');
+        let wrappedEntries = [];
+        let totalSubLines = 0;
+
+        for (let pass = 0; pass < 8; pass++) {
+          measureCtx.font = 'italic 600 ' + fontSize + 'px ' + nameM.fontStack + ', "Segoe UI", sans-serif';
+          wrappedEntries = [];
+          totalSubLines = 0;
+
+          for (let i = 0; i < ROMANTIC_LINES.length; i++) {
+            const subs = wrapLine(measureCtx, ROMANTIC_LINES[i], maxTextWidth);
+            wrappedEntries.push({ index: i, subs: subs });
+            totalSubLines += subs.length;
+          }
+
+          const neededH = totalSubLines * (fontSize * 1.38) + (ROMANTIC_LINES.length - 1) * (fontSize * 0.3);
+          if (neededH <= availH || fontSize <= 11) {
+            break;
+          }
+          fontSize = Math.max(11, Math.floor(fontSize * (availH / Math.max(1, neededH)) * 0.94));
+        }
+
+        const activeFont = 'italic 600 ' + fontSize + 'px ' + nameM.fontStack + ', "Segoe UI", sans-serif';
+        const subStep = fontSize * 1.36;
+        const groupGap = fontSize * 0.28;
+
+        const bufW = Math.ceil(clamp(maxTextWidth + 36, 180, width * 0.94));
+        const bufH = Math.ceil(clamp(totalSubLines * subStep + ROMANTIC_LINES.length * groupGap + 24, 56, availH + 24));
+        const pixelW = Math.ceil(bufW * dpr);
+        const pixelH = Math.ceil(bufH * dpr);
+
+        if (noteBuf.width !== pixelW || noteBuf.height !== pixelH) {
+          noteBuf.width = pixelW;
+          noteBuf.height = pixelH;
+        }
+
+        noteBufCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        noteBufCtx.clearRect(0, 0, bufW, bufH);
+
+        let yCursor = fontSize * 0.78;
+        let tipPos = null;
+
+        for (let i = 0; i < wrappedEntries.length; i++) {
+          const entry = wrappedEntries[i];
+          const lineStart = CYCLE.noteStartMs + i * CYCLE.noteStaggerMs;
+          const rawP = clamp((elapsedMs - lineStart) / CYCLE.noteLineDurationMs, 0, 1);
+
+          if (rawP <= 0) {
+            yCursor += entry.subs.length * subStep + groupGap;
+            continue;
+          }
+
+          const easedP = easeOutCubic(rawP);
+          const count = entry.subs.length;
+
+          for (let s = 0; s < count; s++) {
+            const txt = entry.subs[s];
+            const segStart = s / count;
+            const segEnd = (s + 1) / count;
+            const localP = clamp((easedP - segStart) / Math.max(0.01, segEnd - segStart), 0, 1);
+
+            noteBufCtx.save();
+            noteBufCtx.font = activeFont;
+            noteBufCtx.textAlign = 'center';
+            noteBufCtx.textBaseline = 'middle';
+
+            noteBufCtx.shadowColor = 'rgba(255, 162, 220, 0.88)';
+            noteBufCtx.shadowBlur = 13;
+            noteBufCtx.fillStyle = '#ffe9f7';
+            noteBufCtx.fillText(txt, bufW * 0.5, yCursor);
+
+            noteBufCtx.shadowColor = 'rgba(255, 238, 200, 0.9)';
+            noteBufCtx.shadowBlur = 5;
+            noteBufCtx.fillStyle = '#ffffff';
+            noteBufCtx.fillText(txt, bufW * 0.5, yCursor);
+
+            const mW = Math.min(bufW - 20, noteBufCtx.measureText(txt).width || (bufW * 0.6));
+            const leftX = bufW * 0.5 - mW * 0.5 - 6;
+            const spanW = mW + 12;
+            const revX = leftX + spanW * localP;
+
+            if (localP < 1) {
+              noteBufCtx.globalCompositeOperation = 'destination-in';
+              const feather = Math.max(12, fontSize * 0.65);
+              const grad = noteBufCtx.createLinearGradient(
+                Math.max(0, revX - feather), 0,
+                Math.min(bufW, revX + 4), 0
+              );
+              grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+              grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+              noteBufCtx.fillStyle = grad;
+              noteBufCtx.fillRect(0, yCursor - fontSize, bufW, fontSize * 2);
+            }
+            noteBufCtx.restore();
+
+            if (localP > 0 && localP < 0.995) {
+              tipPos = {
+                x: width * 0.5 - bufW * 0.5 + revX,
+                y: startY + yCursor
+              };
+            }
+
+            yCursor += subStep;
+          }
+
+          yCursor += groupGap;
+        }
+
+        const drawX = Math.round(width * 0.5 - bufW * 0.5);
+        const drawY = Math.round(startY);
+        ctx.drawImage(noteBuf, drawX, drawY, bufW, bufH);
+
+        if (tipPos) {
+          drawBlossom(
+            tipPos.x,
+            tipPos.y + Math.sin(nowMs * 0.008) * 2,
+            clamp(fontSize * 0.25, 4, 6.5),
+            nowMs * 0.006,
+            '#ffc2e7',
+            'rgba(255, 185, 228, 0.92)',
+            0.95
+          );
+          if (Math.random() < 0.55) {
+            spawnSparkle(
+              tipPos.x,
+              tipPos.y,
+              -0.25 - Math.random() * 0.5,
+              (Math.random() - 0.5) * 0.6,
+              Math.random() < 0.4
+            );
+          }
+        }
+      }
+
+      function updateParticles(dtScale, elapsedMs, nowMs) {
+        if (elapsedMs > CYCLE.terminalEndMs && blossoms.length < 34 && Math.random() < 0.25) {
+          spawnBlossom(
+            portraitRect.x + portraitRect.w * (0.1 + Math.random() * 0.8),
+            portraitRect.y + portraitRect.h * (0.15 + Math.random() * 0.75),
+            false
+          );
+        }
+
+        for (let i = blossoms.length - 1; i >= 0; i--) {
+          const b = blossoms[i];
+          b.x += (b.vx + Math.sin(nowMs * 0.0015 + i) * 0.2) * dtScale;
+          b.y += b.vy * dtScale;
+          b.rot += b.vRot * dtScale;
+          b.alpha -= b.decay * dtScale;
+
+          if (b.alpha <= 0.01) {
+            blossoms.splice(i, 1);
+            continue;
+          }
+
+          drawBlossom(
+            b.x, b.y, b.size, b.rot,
+            b.isPink ? '#ffaddb' : '#ffffff',
+            b.isPink ? 'rgba(255, 145, 210, 0.85)' : 'rgba(255, 255, 255, 0.85)',
+            b.alpha
+          );
+        }
+
+        for (let j = sparkles.length - 1; j >= 0; j--) {
+          const sp = sparkles[j];
+          sp.x += sp.vx * dtScale;
+          sp.y += (sp.vy - 0.15) * dtScale;
+          sp.rot += sp.vRot * dtScale;
+          sp.alpha -= sp.decay * dtScale;
+
+          if (sp.alpha <= 0.01) {
+            sparkles.splice(j, 1);
+            continue;
+          }
+
+          if (sp.isFlower) {
+            drawBlossom(
+              sp.x, sp.y, sp.size, sp.rot,
+              sp.isPink ? '#ffa3da' : '#ffffff',
+              sp.isPink ? 'rgba(255, 140, 205, 0.85)' : 'rgba(255, 255, 255, 0.9)',
+              sp.alpha
+            );
+          } else {
+            ctx.save();
+            ctx.globalAlpha = clamp(sp.alpha, 0, 1);
+            ctx.fillStyle = '#fff7df';
+            ctx.shadowColor = 'rgba(255, 226, 175, 0.9)';
+            ctx.shadowBlur = 7;
+            ctx.beginPath();
+            ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      }
+
+      function renderLoop() {
+        try {
+          const nowEpoch = Date.now();
+          const dtMs = clamp(nowEpoch - lastFrameEpoch, 1, 50);
+          lastFrameEpoch = nowEpoch;
+          const dtScale = dtMs / 16.67;
+          const elapsedMs = Math.max(0, nowEpoch - cycleStartEpoch);
+
+          if (elapsedMs >= CYCLE.terminalEndMs && !terminalDismissed) {
+            dismissTerminalImmediately();
+          }
+
+          drawSkyAndUpperClouds(nowEpoch);
+          drawFeatheredPortrait(elapsedMs);
+          drawLowerCloudBank(nowEpoch);
+          drawCenteredStarBlossomName(elapsedMs);
+          drawRomanticLines(elapsedMs, nowEpoch);
+          updateParticles(dtScale, elapsedMs, nowEpoch);
+
+          if (elapsedMs > CYCLE.noteStartMs + ROMANTIC_LINES.length * CYCLE.noteStaggerMs + 850) {
+            triggerTouchHint();
+          }
+        } catch (_err) {
+          // Keep animation loop alive safely
+        }
+
+        requestAnimationFrame(renderLoop);
+      }
+
+      function replayScene() {
+        cycleStartEpoch = Date.now();
+        lastFrameEpoch = cycleStartEpoch;
+        hintTriggered = false;
+        touchHint.classList.remove('show');
+        sparkles = [];
+        initSkyObjects();
+        startTerminalSequence();
+      }
+
+      function handlePointerSparkle(clientX, clientY, count) {
+        for (let i = 0; i < count; i++) {
+          spawnSparkle(
+            clientX + (Math.random() - 0.5) * 14,
+            clientY + (Math.random() - 0.5) * 14,
+            (Math.random() - 0.5) * 1.1,
+            (Math.random() - 0.5) * 1.1,
+            Math.random() > 0.45
+          );
+        }
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      replayButton.addEventListener('click', replayScene);
+
+      terminalScreen.addEventListener('click', function () {
+        dismissTerminalImmediately();
+      });
+
+      canvas.addEventListener('pointermove', function (e) {
+        handlePointerSparkle(e.clientX, e.clientY, 2);
+      });
+
+      canvas.addEventListener('pointerdown', function (e) {
+        handlePointerSparkle(e.clientX, e.clientY, 4);
+      });
+
+      canvas.addEventListener('touchmove', function (e) {
+        if (e.touches && e.touches.length > 0) {
+          const t = e.touches[0];
+          handlePointerSparkle(t.clientX, t.clientY, 2);
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchstart', function (e) {
+        if (e.touches && e.touches.length > 0) {
+          const t = e.touches[0];
+          handlePointerSparkle(t.clientX, t.clientY, 4);
+        }
+      }, { passive: true });
+
+      resizeCanvas();
+      loadPhoto();
+      startTerminalSequence();
+      requestAnimationFrame(renderLoop);
+    })();
+  </script>
+</body>
+</html>
