@@ -247,8 +247,8 @@
     </svg>
   </button>
 
-  <!-- Touch Hint -->
-  <div id="touchHintPill">Touch or move across the sky ✨</div>
+  <!-- Touch & Swipe Hint -->
+  <div id="touchHintPill">Swipe photo to slide • Touch sky ✨</div>
 
   <script>
     (function () {
@@ -261,8 +261,16 @@
         'Umaaaaaaahhhhhhh myy maam 🫀😘'
       ];
       const TERMINAL_CMD = './farjana_bouu_jaaan.sh';
-      const PHOTO_SRC = './1000100457.jpg';
       const DEVELOPER_CREDIT = 'Developer : BaziGarr';
+
+      // Multi-photo list: upload photo2.jpg, photo3.jpg, etc. to the same folder as index.html
+      const PHOTO_LIST = [
+        './1000100457.jpg',
+        './photo2.jpg',
+        './photo3.jpg',
+        './photo4.jpg',
+        './photo5.jpg'
+      ];
 
       // Wall-clock timeline offsets (milliseconds since cycleStartTime)
       const TIMELINE = {
@@ -275,10 +283,10 @@
         noteStaggerMs: 920,
         noteRevealMs: 1050,
         creditStartMs: 8950,
-        creditRevealMs: 1150
+        creditDurationMs: 1150
       };
 
-      // DOM elements
+      // DOM references
       const terminalOverlay = document.getElementById('terminalOverlay');
       const cmdTextSpan = document.getElementById('cmdTextSpan');
       const termStep1 = document.getElementById('termStep1');
@@ -290,7 +298,7 @@
       const skyCanvas = document.getElementById('skyCanvas');
       const ctx = skyCanvas.getContext('2d');
 
-      // Offscreen buffers for feathered compositing and left-to-right text reveals
+      // Offscreen buffers for feathered compositing and left-to-right reveals
       const portraitCanvas = document.createElement('canvas');
       const portraitCtx = portraitCanvas.getContext('2d');
 
@@ -319,9 +327,17 @@
       let blossoms = [];
       let sparkles = [];
 
-      // Local portrait image state
-      let loadedPhoto = null;
-      let isPhotoReady = false;
+      // Multi-photo gallery state
+      let photoSlots = [];
+      let currentPhotoIndex = 0;
+      let prevPhotoIndex = 0;
+      let slideTransitionStartMs = 0;
+      let slideDirection = 1; // 1 = slide left (next), -1 = slide right (previous)
+      let isDraggingGallery = false;
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let dragOffsetX = 0;
+      let dragHasMoved = false;
 
       // Wall-clock timing & control state
       let cycleStartTime = Date.now();
@@ -364,7 +380,7 @@
         touchHintPill.classList.add('visible');
         scheduleTimer(function () {
           touchHintPill.classList.remove('visible');
-        }, 2800);
+        }, 3200);
       }
 
       function finishTerminalNow() {
@@ -525,22 +541,152 @@
         }
       }
 
+      // Preload all photos in PHOTO_LIST; store loaded Image objects in photoSlots
       function beginPhotoLoad() {
-        try {
-          const img = new Image();
-          img.onload = function () {
-            loadedPhoto = img;
-            isPhotoReady = true;
-          };
-          img.onerror = function () {
-            loadedPhoto = null;
-            isPhotoReady = false;
-          };
-          img.src = PHOTO_SRC;
-        } catch (_e) {
-          loadedPhoto = null;
-          isPhotoReady = false;
+        photoSlots = [];
+        for (let i = 0; i < PHOTO_LIST.length; i++) {
+          photoSlots.push(null);
         }
+
+        for (let idx = 0; idx < PHOTO_LIST.length; idx++) {
+          (function (slotIdx, srcPath) {
+            try {
+              const img = new Image();
+              img.onload = function () {
+                if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                  photoSlots[slotIdx] = img;
+                }
+              };
+              img.onerror = function () {
+                photoSlots[slotIdx] = null;
+              };
+              img.src = srcPath;
+            } catch (_e) {
+              photoSlots[slotIdx] = null;
+            }
+          })(idx, PHOTO_LIST[idx]);
+        }
+      }
+
+      // Returns ordered list of successfully loaded Image objects
+      function getLoadedPhotos() {
+        const list = [];
+        for (let i = 0; i < photoSlots.length; i++) {
+          if (photoSlots[i]) {
+            list.push(photoSlots[i]);
+          }
+        }
+        return list;
+      }
+
+      function spawnSlideBlossomBurst() {
+        const cx = portraitBox.x + portraitBox.w * 0.5;
+        const cy = portraitBox.y + portraitBox.h * 0.48;
+        for (let i = 0; i < 16; i++) {
+          const ang = (i / 16) * Math.PI * 2 + Math.random() * 0.35;
+          const spd = 0.65 + Math.random() * 1.1;
+          addSparkle(
+            cx + Math.cos(ang) * (portraitBox.w * 0.16),
+            cy + Math.sin(ang) * (portraitBox.h * 0.16),
+            Math.cos(ang) * spd,
+            Math.sin(ang) * spd,
+            i % 2 === 0
+          );
+        }
+      }
+
+      function goToPhotoSlide(targetIdx, dirHint) {
+        const available = getLoadedPhotos();
+        if (available.length <= 1) return;
+
+        const count = available.length;
+        const normalized = ((targetIdx % count) + count) % count;
+        if (normalized === currentPhotoIndex) return;
+
+        prevPhotoIndex = currentPhotoIndex;
+        currentPhotoIndex = normalized;
+        slideDirection = dirHint || 1;
+        slideTransitionStartMs = Date.now();
+        spawnSlideBlossomBurst();
+      }
+
+      function isPointNearPortrait(clientX, clientY) {
+        const padX = 18;
+        const padY = 20;
+        return (
+          clientX >= portraitBox.x - padX &&
+          clientX <= portraitBox.x + portraitBox.w + padX &&
+          clientY >= portraitBox.y - padY &&
+          clientY <= portraitBox.y + portraitBox.h + padY + 24
+        );
+      }
+
+      function checkPaginationDotClick(clientX, clientY) {
+        const available = getLoadedPhotos();
+        if (available.length <= 1) return false;
+
+        const cx = portraitBox.x + portraitBox.w * 0.5;
+        const dotsY = portraitBox.y + portraitBox.h + 5;
+        if (Math.abs(clientY - dotsY) > 16) return false;
+
+        const dotGap = 13;
+        const totalW = (available.length - 1) * dotGap;
+        for (let d = 0; d < available.length; d++) {
+          const dx = cx - totalW * 0.5 + d * dotGap;
+          if (Math.abs(clientX - dx) <= 10) {
+            const activeIdx = ((currentPhotoIndex % available.length) + available.length) % available.length;
+            const dir = d >= activeIdx ? 1 : -1;
+            goToPhotoSlide(d, dir);
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function drawSinglePhotoSlide(targetCtx, photoImg, pw, ph, offsetX, scaleFactor, alphaFactor) {
+        if (alphaFactor <= 0.01) return;
+        targetCtx.save();
+        targetCtx.globalAlpha = clampNum(alphaFactor, 0, 1);
+        targetCtx.translate(pw * 0.5 + offsetX, ph * 0.5);
+        targetCtx.scale(scaleFactor, scaleFactor);
+        targetCtx.translate(-pw * 0.5, -ph * 0.5);
+
+        if (photoImg && photoImg.naturalWidth > 0 && photoImg.naturalHeight > 0) {
+          const imgRatio = photoImg.naturalWidth / photoImg.naturalHeight;
+          const boxRatio = pw / ph;
+          let drawW = pw;
+          let drawH = ph;
+          let drawX = 0;
+          let drawY = 0;
+
+          if (imgRatio > boxRatio) {
+            drawW = pw;
+            drawH = pw / imgRatio;
+            drawY = (ph - drawH) * 0.5;
+          } else {
+            drawH = ph;
+            drawW = ph * imgRatio;
+            drawX = (pw - drawW) * 0.5;
+          }
+          targetCtx.drawImage(photoImg, drawX, drawY, drawW, drawH);
+        } else {
+          // Graceful fallback silhouette while loading or if image is unavailable
+          const silGrad = targetCtx.createLinearGradient(0, 0, 0, ph);
+          silGrad.addColorStop(0, 'rgba(255, 216, 186, 0.92)');
+          silGrad.addColorStop(0.55, 'rgba(232, 168, 224, 0.76)');
+          silGrad.addColorStop(1, 'rgba(130, 145, 225, 0.25)');
+          targetCtx.fillStyle = silGrad;
+
+          targetCtx.beginPath();
+          targetCtx.arc(pw * 0.5, ph * 0.34, pw * 0.19, 0, Math.PI * 2);
+          targetCtx.fill();
+
+          targetCtx.beginPath();
+          targetCtx.ellipse(pw * 0.5, ph * 0.74, pw * 0.33, ph * 0.26, 0, Math.PI, Math.PI * 2);
+          targetCtx.fill();
+        }
+
+        targetCtx.restore();
       }
 
       function drawFivePetalBlossom(x, y, radius, rotation, petalFill, glowColor, alpha) {
@@ -607,10 +753,10 @@
       }
 
       /**
-       * Aspect-ratio-safe full portrait reveal of ./1000100457.jpg with fallback silhouette,
-       * wide soft feathered night-sky blend, and golden-pink 5-petal flower & star cluster entrance.
+       * Aspect-ratio-safe multi-photo swipeable portrait reveal with fallback silhouette,
+       * wide soft feathered night-sky blend, glowing pagination dots, and blossom entrance.
        */
-      function drawPortraitWithBlossomEntrance(elapsedMs) {
+      function drawPortraitWithBlossomEntrance(elapsedMs, nowMs) {
         if (elapsedMs < TIMELINE.portraitStartMs) return;
 
         const rawProgress = clampNum((elapsedMs - TIMELINE.portraitStartMs) / TIMELINE.portraitDurationMs, 0, 1);
@@ -634,7 +780,6 @@
           const fy = cy + Math.sin(theta) * dist * 0.92;
           const fAlpha = clampNum((0.45 + 0.55 * clusterWave) * (1.18 - eased * 0.45), 0, 0.98);
 
-          // Glowing star accent in the cluster
           if (i % 2 === 0) {
             ctx.save();
             ctx.globalAlpha = fAlpha;
@@ -668,46 +813,45 @@
         portraitCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
         portraitCtx.clearRect(0, 0, pw, ph);
 
-        portraitCtx.save();
-        if (isPhotoReady && loadedPhoto && loadedPhoto.naturalWidth > 0 && loadedPhoto.naturalHeight > 0) {
-          // Aspect-ratio-safe full fit so the entire photo shows cleanly without strip cropping
-          const imgRatio = loadedPhoto.naturalWidth / loadedPhoto.naturalHeight;
-          const boxRatio = pw / ph;
-          let drawW = pw;
-          let drawH = ph;
-          let drawX = 0;
-          let drawY = 0;
+        const availablePhotos = getLoadedPhotos();
+        const totalLoaded = availablePhotos.length;
 
-          if (imgRatio > boxRatio) {
-            drawW = pw;
-            drawH = pw / imgRatio;
-            drawY = (ph - drawH) * 0.5;
+        if (totalLoaded > 0) {
+          const safeCurrIdx = ((currentPhotoIndex % totalLoaded) + totalLoaded) % totalLoaded;
+          const safePrevIdx = ((prevPhotoIndex % totalLoaded) + totalLoaded) % totalLoaded;
+          const currImg = availablePhotos[safeCurrIdx];
+          const prevImg = availablePhotos[safePrevIdx];
+
+          const transElapsed = nowMs - slideTransitionStartMs;
+          const transDuration = 420;
+          const isSlideAnimating = totalLoaded > 1 && slideTransitionStartMs > 0 && transElapsed < transDuration;
+
+          if (isSlideAnimating) {
+            const p = easeOutCubic(clampNum(transElapsed / transDuration, 0, 1));
+            const outX = -slideDirection * pw * p;
+            const inX = slideDirection * pw * (1 - p);
+
+            drawSinglePhotoSlide(portraitCtx, prevImg, pw, ph, outX, 1 - 0.06 * p, 1 - 0.35 * p);
+            drawSinglePhotoSlide(portraitCtx, currImg, pw, ph, inX, 0.94 + 0.06 * p, 0.65 + 0.35 * p);
+          } else if (isDraggingGallery && totalLoaded > 1 && Math.abs(dragOffsetX) > 1) {
+            const clampedDrag = clampNum(dragOffsetX, -pw * 0.92, pw * 0.92);
+            const neighborDir = clampedDrag < 0 ? 1 : -1;
+            const neighborIdx = (safeCurrIdx + neighborDir + totalLoaded) % totalLoaded;
+            const neighborImg = availablePhotos[neighborIdx];
+            const dragRatio = clampNum(Math.abs(clampedDrag) / pw, 0, 1);
+
+            drawSinglePhotoSlide(portraitCtx, currImg, pw, ph, clampedDrag, 1 - 0.05 * dragRatio, 1 - 0.25 * dragRatio);
+            drawSinglePhotoSlide(portraitCtx, neighborImg, pw, ph, clampedDrag + neighborDir * pw, 0.95 + 0.05 * dragRatio, 0.75 + 0.25 * dragRatio);
           } else {
-            drawH = ph;
-            drawW = ph * imgRatio;
-            drawX = (pw - drawW) * 0.5;
+            drawSinglePhotoSlide(portraitCtx, currImg, pw, ph, 0, 1, 1);
           }
-          portraitCtx.drawImage(loadedPhoto, drawX, drawY, drawW, drawH);
         } else {
-          // Graceful fallback silhouette while loading or if image is unavailable
-          const silGrad = portraitCtx.createLinearGradient(0, 0, 0, ph);
-          silGrad.addColorStop(0, 'rgba(255, 216, 186, 0.92)');
-          silGrad.addColorStop(0.55, 'rgba(232, 168, 224, 0.76)');
-          silGrad.addColorStop(1, 'rgba(130, 145, 225, 0.25)');
-          portraitCtx.fillStyle = silGrad;
-
-          portraitCtx.beginPath();
-          portraitCtx.arc(pw * 0.5, ph * 0.34, pw * 0.19, 0, Math.PI * 2);
-          portraitCtx.fill();
-
-          portraitCtx.beginPath();
-          portraitCtx.ellipse(pw * 0.5, ph * 0.74, pw * 0.33, ph * 0.26, 0, Math.PI, Math.PI * 2);
-          portraitCtx.fill();
+          drawSinglePhotoSlide(portraitCtx, null, pw, ph, 0, 1, 1);
         }
 
         // Wide soft feathered mask blending edges smoothly into the night sky
-        portraitCtx.globalCompositeOperation = 'destination-in';
         portraitCtx.save();
+        portraitCtx.globalCompositeOperation = 'destination-in';
         portraitCtx.translate(pw * 0.5, ph * 0.48);
         portraitCtx.scale(0.5, 0.48);
         const outerR = Math.max(pw, ph) * 1.06;
@@ -720,7 +864,6 @@
         portraitCtx.beginPath();
         portraitCtx.arc(0, 0, outerR, 0, Math.PI * 2);
         portraitCtx.fill();
-        portraitCtx.restore();
         portraitCtx.restore();
 
         // Warm golden-pink glow behind the portrait
@@ -745,6 +888,28 @@
         ctx.globalAlpha = clampNum(eased * 1.15, 0, 1);
         ctx.drawImage(portraitCanvas, cx - drawW * 0.5, cy - drawH * 0.5, drawW, drawH);
         ctx.restore();
+
+        // Subtle glowing pagination dots right below portrait when 2 or more photos are loaded
+        if (totalLoaded > 1 && eased > 0.6) {
+          const activeIdx = ((currentPhotoIndex % totalLoaded) + totalLoaded) % totalLoaded;
+          const dotGap = 13;
+          const totalDotsW = (totalLoaded - 1) * dotGap;
+          const dotsY = portraitBox.y + portraitBox.h + 5;
+
+          ctx.save();
+          ctx.globalAlpha = clampNum((eased - 0.6) * 2.2, 0, 0.92);
+          for (let d = 0; d < totalLoaded; d++) {
+            const dx = cx - totalDotsW * 0.5 + d * dotGap;
+            const isActive = d === activeIdx;
+            ctx.fillStyle = isActive ? '#ffe6f5' : 'rgba(255, 255, 255, 0.36)';
+            ctx.shadowColor = isActive ? 'rgba(255, 175, 224, 0.95)' : 'transparent';
+            ctx.shadowBlur = isActive ? 8 : 0;
+            ctx.beginPath();
+            ctx.arc(dx, dotsY, isActive ? 3.0 : 2.0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
       }
 
       function drawLowerCloudBank(nowMs) {
@@ -794,7 +959,7 @@
         const centerX = viewW * 0.5;
         const boxLeft = Math.round(centerX - boxW * 0.5);
         const boxTop = Math.round(
-          clampNum(portraitBox.y + portraitBox.h + fontSize * 0.24, viewH * 0.37, viewH * 0.5)
+          clampNum(portraitBox.y + portraitBox.h + fontSize * 0.34, viewH * 0.375, viewH * 0.51)
         );
 
         return {
@@ -817,7 +982,6 @@
         const steps = 14;
         for (let i = 0; i <= steps; i++) {
           const t = i / steps;
-          // Smooth quadratic arc curving slightly left then sweeping to the pen tip
           const ctrlX = (startX + tipX) * 0.5 - viewW * 0.08 * (1 - t);
           const ctrlY = (startY + tipY) * 0.5;
           const inv = 1 - t;
@@ -879,13 +1043,11 @@
         nameCtx.textAlign = 'center';
         nameCtx.textBaseline = 'middle';
 
-        // Warm golden-pink outer aura
         nameCtx.shadowColor = 'rgba(255, 198, 128, 0.92)';
         nameCtx.shadowBlur = 18;
         nameCtx.fillStyle = '#fff0d4';
         nameCtx.fillText(TARGET_NAME, geo.boxW * 0.5, geo.textY);
 
-        // Luminous core stroke/fill
         nameCtx.shadowColor = 'rgba(255, 248, 224, 0.96)';
         nameCtx.shadowBlur = 6;
         nameCtx.fillStyle = '#ffffff';
@@ -912,7 +1074,6 @@
 
         ctx.drawImage(nameCanvas, geo.boxLeft, geo.boxTop, geo.boxW, geo.boxH);
 
-        // Trail from below portrait to the active pen tip during writing
         if (progress > 0.01 && progress < 0.995) {
           const tipX = geo.boxLeft + revealX;
           const tipY = geo.boxTop + geo.textY + Math.sin(nowMs * 0.012) * (geo.fontSize * 0.08);
@@ -1118,24 +1279,23 @@
       }
 
       /**
-       * Renders "Developer : BaziGarr" centered inside the lower cloud bank area
-       * (around viewH * 0.885) with a soft golden-pink/white glow and smooth
-       * left-to-right reveal right after the third romantic message finishes.
+       * Renders "Developer : BaziGarr" centered inside the lower cloud bank area (viewH * 0.885)
+       * right after the third romantic message finishes.
        */
-      function drawDeveloperCredit(elapsedMs, nowMs) {
+      function drawDeveloperCredit(elapsedMs) {
         if (elapsedMs < TIMELINE.creditStartMs) return;
 
-        const rawProg = clampNum((elapsedMs - TIMELINE.creditStartMs) / TIMELINE.creditRevealMs, 0, 1);
+        const rawProg = clampNum((elapsedMs - TIMELINE.creditStartMs) / TIMELINE.creditDurationMs, 0, 1);
         if (rawProg <= 0) return;
 
-        const easedProg = easeOutCubic(rawProg);
-        const fontSize = Math.round(clampNum(viewW * 0.036, 12, 16.5));
+        const progress = easeOutCubic(rawProg);
+        const fontSize = Math.round(clampNum(viewW * 0.036, 12, 16));
         const fontSpec = '600 ' + fontSize + 'px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
 
         measureCtx.font = fontSpec;
-        const textW = measureCtx.measureText(DEVELOPER_CREDIT).width || (fontSize * 11);
-        const bufW = Math.ceil(clampNum(textW + 44, 150, viewW * 0.9));
-        const bufH = Math.ceil(fontSize * 2.2);
+        const measuredW = measureCtx.measureText(DEVELOPER_CREDIT).width || (fontSize * 12);
+        const bufW = Math.ceil(clampNum(measuredW + 32, 160, viewW * 0.92));
+        const bufH = Math.ceil(fontSize * 2.1);
         const pixelW = Math.ceil(bufW * pixelRatio);
         const pixelH = Math.ceil(bufH * pixelRatio);
 
@@ -1147,66 +1307,37 @@
         creditCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
         creditCtx.clearRect(0, 0, bufW, bufH);
 
-        const midX = bufW * 0.5;
-        const midY = bufH * 0.52;
-
         creditCtx.save();
         creditCtx.font = fontSpec;
         creditCtx.textAlign = 'center';
         creditCtx.textBaseline = 'middle';
 
-        // Soft golden-pink glow layer
-        creditCtx.shadowColor = 'rgba(255, 178, 224, 0.9)';
-        creditCtx.shadowBlur = 15;
-        creditCtx.fillStyle = 'rgba(255, 224, 178, 0.95)';
-        creditCtx.fillText(DEVELOPER_CREDIT, midX, midY);
+        creditCtx.shadowColor = 'rgba(255, 196, 148, 0.85)';
+        creditCtx.shadowBlur = 12;
+        creditCtx.fillStyle = 'rgba(241, 245, 255, 0.94)';
+        creditCtx.fillText(DEVELOPER_CREDIT, bufW * 0.5, bufH * 0.5);
 
-        // Luminous warm-white core
-        creditCtx.shadowColor = 'rgba(255, 248, 228, 0.96)';
-        creditCtx.shadowBlur = 5;
-        creditCtx.fillStyle = '#ffffff';
-        creditCtx.fillText(DEVELOPER_CREDIT, midX, midY);
+        const textSpan = Math.min(bufW - 16, measuredW);
+        const leftEdge = bufW * 0.5 - textSpan * 0.5 - 6;
+        const sweepX = leftEdge + (textSpan + 12) * progress;
 
-        const measuredSpan = Math.min(bufW - 24, textW);
-        const leftEdge = midX - measuredSpan * 0.5 - 6;
-        const totalSpan = measuredSpan + 12;
-        const sweepX = leftEdge + totalSpan * easedProg;
-
-        if (easedProg < 1) {
+        if (progress < 1) {
           creditCtx.globalCompositeOperation = 'destination-in';
           const feather = Math.max(12, fontSize * 0.8);
-          const sweepGrad = creditCtx.createLinearGradient(
+          const grad = creditCtx.createLinearGradient(
             Math.max(0, sweepX - feather), 0,
             Math.min(bufW, sweepX + 4), 0
           );
-          sweepGrad.addColorStop(0, 'rgba(0, 0, 0, 1)');
-          sweepGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          creditCtx.fillStyle = sweepGrad;
+          grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+          grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          creditCtx.fillStyle = grad;
           creditCtx.fillRect(0, 0, bufW, bufH);
         }
         creditCtx.restore();
 
         const drawX = Math.round(viewW * 0.5 - bufW * 0.5);
         const drawY = Math.round(viewH * 0.885 - bufH * 0.5);
-
-        ctx.save();
-        ctx.globalAlpha = 0.88 + 0.1 * Math.sin(nowMs * 0.0022);
         ctx.drawImage(creditCanvas, drawX, drawY, bufW, bufH);
-        ctx.restore();
-
-        if (easedProg > 0.01 && easedProg < 0.995) {
-          const tipX = drawX + sweepX;
-          const tipY = drawY + midY;
-          ctx.save();
-          ctx.globalAlpha = 0.95;
-          ctx.fillStyle = '#fff3d6';
-          ctx.shadowColor = 'rgba(255, 194, 145, 0.95)';
-          ctx.shadowBlur = 10;
-          ctx.beginPath();
-          ctx.arc(tipX, tipY, 2.6, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
       }
 
       function stepBlossomsAndSparkles(dtScale, elapsedMs, nowMs) {
@@ -1284,14 +1415,14 @@
           }
 
           drawNightSkyAndUpperClouds(nowEpoch);
-          drawPortraitWithBlossomEntrance(elapsedMs);
+          drawPortraitWithBlossomEntrance(elapsedMs, nowEpoch);
           drawLowerCloudBank(nowEpoch);
           drawCenteredNameReveal(elapsedMs, nowEpoch);
           drawRomanticLinesBelowName(elapsedMs, nowEpoch);
-          drawDeveloperCredit(elapsedMs, nowEpoch);
+          drawDeveloperCredit(elapsedMs);
           stepBlossomsAndSparkles(dtScale, elapsedMs, nowEpoch);
 
-          if (elapsedMs > TIMELINE.creditStartMs + TIMELINE.creditRevealMs + 450) {
+          if (elapsedMs > TIMELINE.notesStartMs + ROMANTIC_MESSAGES.length * TIMELINE.noteStaggerMs + 850) {
             showTouchHintOnce();
           }
         } catch (_err) {
@@ -1304,6 +1435,12 @@
       function replayAnimation() {
         cycleStartTime = Date.now();
         prevFrameTime = cycleStartTime;
+        currentPhotoIndex = 0;
+        prevPhotoIndex = 0;
+        slideTransitionStartMs = 0;
+        isDraggingGallery = false;
+        dragOffsetX = 0;
+        dragHasMoved = false;
         hintShownOnce = false;
         touchHintPill.classList.remove('visible');
         sparkles = [];
@@ -1323,7 +1460,59 @@
         }
       }
 
-      // Event listeners for resize, replay, tap-to-skip, and touch/pointer sparkles
+      function beginGalleryDrag(clientX, clientY) {
+        if (!terminalFinished) return;
+        if (checkPaginationDotClick(clientX, clientY)) return;
+
+        const available = getLoadedPhotos();
+        if (available.length <= 1) return;
+
+        // Allow horizontal swipe anywhere or drag directly on portrait
+        isDraggingGallery = true;
+        dragStartX = clientX;
+        dragStartY = clientY;
+        dragOffsetX = 0;
+        dragHasMoved = false;
+      }
+
+      function updateGalleryDrag(clientX, clientY) {
+        if (!isDraggingGallery) return;
+        const dx = clientX - dragStartX;
+        const dy = clientY - dragStartY;
+        if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+          dragHasMoved = true;
+        }
+        dragOffsetX = dx;
+      }
+
+      function endGalleryDrag(clientX, clientY) {
+        if (!isDraggingGallery) return;
+        const finalDx = (typeof clientX === 'number') ? (clientX - dragStartX) : dragOffsetX;
+        const swipeThreshold = clampNum(portraitBox.w * 0.16, 26, 52);
+
+        if (Math.abs(finalDx) >= swipeThreshold) {
+          if (finalDx < 0) {
+            goToPhotoSlide(currentPhotoIndex + 1, 1);
+          } else {
+            goToPhotoSlide(currentPhotoIndex - 1, -1);
+          }
+        } else if (!dragHasMoved && typeof clientX === 'number' && typeof clientY === 'number') {
+          if (isPointNearPortrait(clientX, clientY)) {
+            const portraitMidX = portraitBox.x + portraitBox.w * 0.5;
+            if (clientX < portraitMidX) {
+              goToPhotoSlide(currentPhotoIndex - 1, -1);
+            } else {
+              goToPhotoSlide(currentPhotoIndex + 1, 1);
+            }
+          }
+        }
+
+        isDraggingGallery = false;
+        dragOffsetX = 0;
+        dragHasMoved = false;
+      }
+
+      // Event listeners for resize, replay, tap-to-skip, gallery swipe, and touch/pointer sparkles
       window.addEventListener('resize', handleResize);
       replayBtn.addEventListener('click', replayAnimation);
 
@@ -1332,16 +1521,29 @@
       });
 
       skyCanvas.addEventListener('pointermove', function (e) {
+        updateGalleryDrag(e.clientX, e.clientY);
         emitPointerSparkles(e.clientX, e.clientY, 2);
       });
 
       skyCanvas.addEventListener('pointerdown', function (e) {
+        beginGalleryDrag(e.clientX, e.clientY);
         emitPointerSparkles(e.clientX, e.clientY, 4);
+      });
+
+      skyCanvas.addEventListener('pointerup', function (e) {
+        endGalleryDrag(e.clientX, e.clientY);
+      });
+
+      skyCanvas.addEventListener('pointercancel', function () {
+        isDraggingGallery = false;
+        dragOffsetX = 0;
+        dragHasMoved = false;
       });
 
       skyCanvas.addEventListener('touchmove', function (e) {
         if (e.touches && e.touches.length > 0) {
           const touch = e.touches[0];
+          updateGalleryDrag(touch.clientX, touch.clientY);
           emitPointerSparkles(touch.clientX, touch.clientY, 2);
         }
       }, { passive: true });
@@ -1349,8 +1551,14 @@
       skyCanvas.addEventListener('touchstart', function (e) {
         if (e.touches && e.touches.length > 0) {
           const touch = e.touches[0];
+          beginGalleryDrag(touch.clientX, touch.clientY);
           emitPointerSparkles(touch.clientX, touch.clientY, 4);
         }
+      }, { passive: true });
+
+      skyCanvas.addEventListener('touchend', function (e) {
+        const touch = (e.changedTouches && e.changedTouches.length > 0) ? e.changedTouches[0] : null;
+        endGalleryDrag(touch ? touch.clientX : undefined, touch ? touch.clientY : undefined);
       }, { passive: true });
 
       // Initialize viewport, photo load, terminal intro, and frame loop
