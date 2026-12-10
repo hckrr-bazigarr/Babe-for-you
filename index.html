@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>FarJana - Starry Sky &amp; Blossom Reveal</title>
   <style>
-    /* Self-contained styles with zero external CDN or webfont dependencies */
+    /* Zero external CDN or webfont dependencies: clean base reset & responsive full-bleed layout */
     *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
@@ -24,7 +24,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
 
-    /* Full-screen night sky and animation canvas */
+    /* Full-viewport interactive sky canvas */
     #skyCanvas {
       position: fixed;
       inset: 0;
@@ -35,7 +35,7 @@
       touch-action: none;
     }
 
-    /* Fast wall-clock terminal overlay (~2.8s auto-transition + tap/click anywhere to skip) */
+    /* Wall-clock terminal overlay (~2.8s auto-transition + tap/click anywhere to skip) */
     #terminalOverlay {
       position: fixed;
       inset: 0;
@@ -160,7 +160,7 @@
       50% { opacity: 0.22; transform: scaleY(0.88); }
     }
 
-    /* Single top-right replay button */
+    /* Only top-right Replay control button */
     #replayBtn {
       position: fixed;
       top: 16px;
@@ -188,19 +188,19 @@
       transform: scale(0.94);
     }
 
-    /* Gentle touch interaction hint */
+    /* Gentle touch & swipe pill */
     #touchHintPill {
       position: fixed;
-      bottom: 18px;
+      bottom: 14px;
       left: 50%;
       transform: translate(-50%, 8px);
       z-index: 15;
       pointer-events: none;
-      padding: 6px 14px;
+      padding: 5px 13px;
       border-radius: 9999px;
-      font-size: 12px;
+      font-size: 11.5px;
       color: rgba(255, 255, 255, 0.92);
-      background: rgba(17, 24, 51, 0.82);
+      background: rgba(17, 24, 51, 0.84);
       border: 1px solid rgba(255, 255, 255, 0.16);
       white-space: nowrap;
       opacity: 0;
@@ -236,7 +236,7 @@
     </div>
   </div>
 
-  <!-- Interactive Starry Sky & Blossom Animation Canvas -->
+  <!-- Full-Screen Starry Sky & Blossom Reveal Canvas -->
   <canvas id="skyCanvas"></canvas>
 
   <!-- Only Replay Button in Top-Right -->
@@ -263,7 +263,7 @@
       const TERMINAL_CMD = './farjana_bouu_jaaan.sh';
       const DEVELOPER_CREDIT = 'Developer : BaziGarr';
 
-      // Multi-photo list: upload photo2.jpg, photo3.jpg, etc. to the same folder as index.html
+      // Multi-photo list: upload photo2.jpg, photo3.jpg, etc. next to index.html; missing files are skipped automatically
       const PHOTO_LIST = [
         './1000100457.jpg',
         './photo2.jpg',
@@ -271,6 +271,9 @@
         './photo4.jpg',
         './photo5.jpg'
       ];
+
+      const AUTO_SWITCH_INTERVAL_MS = 2000;
+      const SLIDE_ANIM_MS = 440;
 
       // Wall-clock timeline offsets (milliseconds since cycleStartTime)
       const TIMELINE = {
@@ -286,7 +289,7 @@
         creditDurationMs: 1150
       };
 
-      // DOM references
+      // DOM elements
       const terminalOverlay = document.getElementById('terminalOverlay');
       const cmdTextSpan = document.getElementById('cmdTextSpan');
       const termStep1 = document.getElementById('termStep1');
@@ -298,7 +301,7 @@
       const skyCanvas = document.getElementById('skyCanvas');
       const ctx = skyCanvas.getContext('2d');
 
-      // Offscreen buffers for feathered compositing and left-to-right reveals
+      // Offscreen buffers for soft elliptical feathering and left-to-right text reveals
       const portraitCanvas = document.createElement('canvas');
       const portraitCtx = portraitCanvas.getContext('2d');
 
@@ -327,12 +330,13 @@
       let blossoms = [];
       let sparkles = [];
 
-      // Multi-photo gallery state
+      // Multi-photo gallery state + 2s auto-switch + manual swipe/drag
       let photoSlots = [];
       let currentPhotoIndex = 0;
       let prevPhotoIndex = 0;
       let slideTransitionStartMs = 0;
-      let slideDirection = 1; // 1 = slide left (next), -1 = slide right (previous)
+      let slideDirection = 1; // 1 = next (slide left), -1 = previous (slide right)
+      let lastAutoSwitchAnchorMs = 0;
       let isDraggingGallery = false;
       let dragStartX = 0;
       let dragStartY = 0;
@@ -388,10 +392,12 @@
         terminalFinished = true;
         terminalOverlay.classList.add('dismissed');
 
-        const elapsed = Date.now() - cycleStartTime;
+        const nowMs = Date.now();
+        const elapsed = nowMs - cycleStartTime;
         if (elapsed < TIMELINE.portraitStartMs) {
-          cycleStartTime = Date.now() - TIMELINE.portraitStartMs;
+          cycleStartTime = nowMs - TIMELINE.portraitStartMs;
         }
+        lastAutoSwitchAnchorMs = nowMs;
 
         scheduleTimer(function () {
           terminalOverlay.style.display = 'none';
@@ -541,7 +547,7 @@
         }
       }
 
-      // Preload all photos in PHOTO_LIST; store loaded Image objects in photoSlots
+      // Load candidate gallery photos; missing images fail quietly without broken UI
       function beginPhotoLoad() {
         photoSlots = [];
         for (let i = 0; i < PHOTO_LIST.length; i++) {
@@ -568,7 +574,6 @@
         }
       }
 
-      // Returns ordered list of successfully loaded Image objects
       function getLoadedPhotos() {
         const list = [];
         for (let i = 0; i < photoSlots.length; i++) {
@@ -595,29 +600,62 @@
         }
       }
 
-      function goToPhotoSlide(targetIdx, dirHint) {
+      function goToPhotoSlide(targetIdx, dirHint, fromAutoSwitch) {
         const available = getLoadedPhotos();
         if (available.length <= 1) return;
 
         const count = available.length;
         const normalized = ((targetIdx % count) + count) % count;
+        const nowMs = Date.now();
+        lastAutoSwitchAnchorMs = nowMs;
+
         if (normalized === currentPhotoIndex) return;
 
         prevPhotoIndex = currentPhotoIndex;
         currentPhotoIndex = normalized;
         slideDirection = dirHint || 1;
-        slideTransitionStartMs = Date.now();
-        spawnSlideBlossomBurst();
+        slideTransitionStartMs = nowMs;
+        if (!fromAutoSwitch) {
+          spawnSlideBlossomBurst();
+        } else if (Math.random() < 0.75) {
+          spawnSlideBlossomBurst();
+        }
+      }
+
+      function stepAutoSwitch(elapsedMs, nowEpoch) {
+        const available = getLoadedPhotos();
+        if (available.length <= 1) return;
+
+        // Start 2s auto-switch once initial portrait reveal has completed
+        const portraitReadyMs = TIMELINE.portraitStartMs + TIMELINE.portraitDurationMs;
+        if (elapsedMs < portraitReadyMs) {
+          lastAutoSwitchAnchorMs = nowEpoch;
+          return;
+        }
+
+        if (isDraggingGallery) {
+          lastAutoSwitchAnchorMs = nowEpoch;
+          return;
+        }
+
+        if (lastAutoSwitchAnchorMs <= 0) {
+          lastAutoSwitchAnchorMs = nowEpoch;
+          return;
+        }
+
+        if (nowEpoch - lastAutoSwitchAnchorMs >= AUTO_SWITCH_INTERVAL_MS) {
+          goToPhotoSlide(currentPhotoIndex + 1, 1, true);
+        }
       }
 
       function isPointNearPortrait(clientX, clientY) {
-        const padX = 18;
-        const padY = 20;
+        const padX = 20;
+        const padY = 22;
         return (
           clientX >= portraitBox.x - padX &&
           clientX <= portraitBox.x + portraitBox.w + padX &&
           clientY >= portraitBox.y - padY &&
-          clientY <= portraitBox.y + portraitBox.h + padY + 24
+          clientY <= portraitBox.y + portraitBox.h + padY + 26
         );
       }
 
@@ -636,7 +674,7 @@
           if (Math.abs(clientX - dx) <= 10) {
             const activeIdx = ((currentPhotoIndex % available.length) + available.length) % available.length;
             const dir = d >= activeIdx ? 1 : -1;
-            goToPhotoSlide(d, dir);
+            goToPhotoSlide(d, dir, false);
             return true;
           }
         }
@@ -670,7 +708,7 @@
           }
           targetCtx.drawImage(photoImg, drawX, drawY, drawW, drawH);
         } else {
-          // Graceful fallback silhouette while loading or if image is unavailable
+          // Graceful fallback silhouette while loading or if no photo is available yet
           const silGrad = targetCtx.createLinearGradient(0, 0, 0, ph);
           silGrad.addColorStop(0, 'rgba(255, 216, 186, 0.92)');
           silGrad.addColorStop(0.55, 'rgba(232, 168, 224, 0.76)');
@@ -753,8 +791,9 @@
       }
 
       /**
-       * Aspect-ratio-safe multi-photo swipeable portrait reveal with fallback silhouette,
-       * wide soft feathered night-sky blend, glowing pagination dots, and blossom entrance.
+       * Aspect-ratio-safe swipeable multi-photo portrait reveal with fallback silhouette,
+       * wide soft elliptical night-sky feathering, golden-pink 5-petal flower & star cluster entrance,
+       * 2s smooth auto-switch, manual swipe/drag, and pagination dots.
        */
       function drawPortraitWithBlossomEntrance(elapsedMs, nowMs) {
         if (elapsedMs < TIMELINE.portraitStartMs) return;
@@ -823,11 +862,10 @@
           const prevImg = availablePhotos[safePrevIdx];
 
           const transElapsed = nowMs - slideTransitionStartMs;
-          const transDuration = 420;
-          const isSlideAnimating = totalLoaded > 1 && slideTransitionStartMs > 0 && transElapsed < transDuration;
+          const isSlideAnimating = totalLoaded > 1 && slideTransitionStartMs > 0 && transElapsed < SLIDE_ANIM_MS;
 
           if (isSlideAnimating) {
-            const p = easeOutCubic(clampNum(transElapsed / transDuration, 0, 1));
+            const p = easeOutCubic(clampNum(transElapsed / SLIDE_ANIM_MS, 0, 1));
             const outX = -slideDirection * pw * p;
             const inX = slideDirection * pw * (1 - p);
 
@@ -849,7 +887,7 @@
           drawSinglePhotoSlide(portraitCtx, null, pw, ph, 0, 1, 1);
         }
 
-        // Wide soft feathered mask blending edges smoothly into the night sky
+        // Wide soft elliptical feathering mask blending into the night sky
         portraitCtx.save();
         portraitCtx.globalCompositeOperation = 'destination-in';
         portraitCtx.translate(pw * 0.5, ph * 0.48);
@@ -866,7 +904,7 @@
         portraitCtx.fill();
         portraitCtx.restore();
 
-        // Warm golden-pink glow behind the portrait
+        // Warm golden-pink ambient aura behind the portrait
         for (let b = 0; b < 3; b++) {
           const ang = b * 2.1 + elapsedMs * 0.0005;
           const bx = cx + Math.cos(ang) * pw * 0.22;
@@ -889,7 +927,7 @@
         ctx.drawImage(portraitCanvas, cx - drawW * 0.5, cy - drawH * 0.5, drawW, drawH);
         ctx.restore();
 
-        // Subtle glowing pagination dots right below portrait when 2 or more photos are loaded
+        // Glowing pagination dots beneath portrait when 2 or more photos are loaded
         if (totalLoaded > 1 && eased > 0.6) {
           const activeIdx = ((currentPhotoIndex % totalLoaded) + totalLoaded) % totalLoaded;
           const dotGap = 13;
@@ -1414,6 +1452,8 @@
             finishTerminalNow();
           }
 
+          stepAutoSwitch(elapsedMs, nowEpoch);
+
           drawNightSkyAndUpperClouds(nowEpoch);
           drawPortraitWithBlossomEntrance(elapsedMs, nowEpoch);
           drawLowerCloudBank(nowEpoch);
@@ -1438,6 +1478,7 @@
         currentPhotoIndex = 0;
         prevPhotoIndex = 0;
         slideTransitionStartMs = 0;
+        lastAutoSwitchAnchorMs = cycleStartTime;
         isDraggingGallery = false;
         dragOffsetX = 0;
         dragHasMoved = false;
@@ -1467,7 +1508,7 @@
         const available = getLoadedPhotos();
         if (available.length <= 1) return;
 
-        // Allow horizontal swipe anywhere or drag directly on portrait
+        lastAutoSwitchAnchorMs = Date.now();
         isDraggingGallery = true;
         dragStartX = clientX;
         dragStartY = clientY;
@@ -1492,27 +1533,28 @@
 
         if (Math.abs(finalDx) >= swipeThreshold) {
           if (finalDx < 0) {
-            goToPhotoSlide(currentPhotoIndex + 1, 1);
+            goToPhotoSlide(currentPhotoIndex + 1, 1, false);
           } else {
-            goToPhotoSlide(currentPhotoIndex - 1, -1);
+            goToPhotoSlide(currentPhotoIndex - 1, -1, false);
           }
         } else if (!dragHasMoved && typeof clientX === 'number' && typeof clientY === 'number') {
           if (isPointNearPortrait(clientX, clientY)) {
             const portraitMidX = portraitBox.x + portraitBox.w * 0.5;
             if (clientX < portraitMidX) {
-              goToPhotoSlide(currentPhotoIndex - 1, -1);
+              goToPhotoSlide(currentPhotoIndex - 1, -1, false);
             } else {
-              goToPhotoSlide(currentPhotoIndex + 1, 1);
+              goToPhotoSlide(currentPhotoIndex + 1, 1, false);
             }
           }
         }
 
+        lastAutoSwitchAnchorMs = Date.now();
         isDraggingGallery = false;
         dragOffsetX = 0;
         dragHasMoved = false;
       }
 
-      // Event listeners for resize, replay, tap-to-skip, gallery swipe, and touch/pointer sparkles
+      // Event listeners for resize, replay, tap-to-skip, gallery swipe/tap, and sparkles
       window.addEventListener('resize', handleResize);
       replayBtn.addEventListener('click', replayAnimation);
 
@@ -1535,6 +1577,7 @@
       });
 
       skyCanvas.addEventListener('pointercancel', function () {
+        lastAutoSwitchAnchorMs = Date.now();
         isDraggingGallery = false;
         dragOffsetX = 0;
         dragHasMoved = false;
@@ -1561,7 +1604,7 @@
         endGalleryDrag(touch ? touch.clientX : undefined, touch ? touch.clientY : undefined);
       }, { passive: true });
 
-      // Initialize viewport, photo load, terminal intro, and frame loop
+      // Initialize viewport, multi-photo loader, terminal intro, and frame loop
       handleResize();
       beginPhotoLoad();
       startTerminalIntro();
