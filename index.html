@@ -35,12 +35,87 @@
       touch-action: none;
     }
 
-    /* Fast wall-clock terminal overlay (~2.8s auto-transition + tap/click anywhere to skip) */
+    /* Opening music gate overlay shown first so user tap starts ./music.mp3 cleanly */
+    #musicGateOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 42%, rgba(22, 34, 78, 0.9) 0%, rgba(6, 9, 24, 0.97) 78%);
+      opacity: 1;
+      transition: opacity 0.4s ease;
+    }
+
+    #musicGateOverlay.dismissed {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .music-gate-card {
+      width: 100%;
+      max-width: 360px;
+      padding: 26px 22px;
+      border-radius: 18px;
+      text-align: center;
+      background: rgba(13, 19, 38, 0.96);
+      border: 1px solid rgba(255, 216, 140, 0.28);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85), 0 0 28px rgba(255, 198, 138, 0.14);
+      color: #f8fafc;
+    }
+
+    .music-gate-tag {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #ffd88c;
+      margin-bottom: 10px;
+    }
+
+    .music-gate-title {
+      font-family: "Snell Roundhand", "Brush Script MT", "Apple Chancery", "Segoe Script", cursive;
+      font-style: italic;
+      font-size: 36px;
+      line-height: 1.15;
+      color: #fff5dc;
+      text-shadow: 0 0 18px rgba(255, 204, 140, 0.72);
+      margin-bottom: 18px;
+    }
+
+    #playMusicEnterBtn {
+      width: 100%;
+      padding: 12px 20px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 224, 150, 0.65);
+      background: linear-gradient(135deg, #2b3f82 0%, #583576 100%);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), 0 0 18px rgba(255, 214, 140, 0.35);
+      transition: transform 0.18s ease, filter 0.2s ease;
+    }
+
+    #playMusicEnterBtn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    #playMusicEnterBtn:active {
+      transform: scale(0.97);
+    }
+
+    /* Wall-clock terminal overlay (4200ms auto-transition + tap/click anywhere to skip) */
     #terminalOverlay {
       position: fixed;
       inset: 0;
       z-index: 20;
-      display: flex;
+      display: none;
       align-items: center;
       justify-content: center;
       padding: 16px;
@@ -48,6 +123,10 @@
       opacity: 1;
       transition: opacity 0.4s ease;
       cursor: pointer;
+    }
+
+    #terminalOverlay.active {
+      display: flex;
     }
 
     #terminalOverlay.dismissed {
@@ -292,7 +371,16 @@
 </head>
 <body>
 
-  <!-- Fast Wall-Clock Terminal Intro (~2.8s auto-transition + tap/click anywhere to skip) -->
+  <!-- Opening Music Gate Overlay shown first so tapping starts ./music.mp3 reliably -->
+  <div id="musicGateOverlay" role="dialog" aria-modal="true" aria-label="Play Music and Enter">
+    <div class="music-gate-card">
+      <div class="music-gate-tag">✦ For My Bouu Jaaan ✦</div>
+      <div class="music-gate-title">FarJana</div>
+      <button id="playMusicEnterBtn" type="button">▶ Play Music &amp; Enter</button>
+    </div>
+  </div>
+
+  <!-- Wall-clock terminal intro (4200ms auto-transition + tap/click anywhere to skip) -->
   <div id="terminalOverlay" role="dialog" aria-label="Terminal intro">
     <div class="terminal-window">
       <div class="terminal-header">
@@ -389,19 +477,21 @@
 
       // Wall-clock timeline offsets (milliseconds since cycleStartTime)
       const TIMELINE = {
-        terminalEndMs: 2800,
-        portraitStartMs: 2850,
+        terminalEndMs: 4200,
+        portraitStartMs: 4250,
         portraitDurationMs: 1450,
-        nameStartMs: 3950,
+        nameStartMs: 5350,
         nameDurationMs: 2100,
-        notesStartMs: 6100,
-        noteStaggerMs: 920,
-        noteRevealMs: 1050,
-        creditStartMs: 8950,
+        notesStartMs: 7500,
+        noteStaggerMs: 1250,
+        noteRevealMs: 2600,
+        creditStartMs: 12500,
         creditRevealMs: 1100
       };
 
       // DOM elements
+      const musicGateOverlay = document.getElementById('musicGateOverlay');
+      const playMusicEnterBtn = document.getElementById('playMusicEnterBtn');
       const terminalOverlay = document.getElementById('terminalOverlay');
       const cmdTextSpan = document.getElementById('cmdTextSpan');
       const termStep1 = document.getElementById('termStep1');
@@ -478,7 +568,8 @@
       let bgMusic = null;
       let musicMuted = false;
 
-      // Wall-clock timing & control state
+      // Wall-clock timing & gate state
+      let gateDismissed = false;
       let cycleStartTime = Date.now();
       let prevFrameTime = Date.now();
       let terminalFinished = false;
@@ -534,9 +625,9 @@
           const audio = new Audio(MUSIC_SRC);
           audio.loop = true;
           audio.preload = 'auto';
-          audio.volume = 0.55;
+          audio.volume = 0.65;
           audio.addEventListener('error', function () {
-            // Silently ignore if ./music.mp3 is not yet uploaded
+            // Silently ignore if ./music.mp3 is missing in preview
           });
           bgMusic = audio;
         } catch (_e) {
@@ -545,34 +636,20 @@
         return bgMusic;
       }
 
-      function tryAutoplayMusic() {
+      function startMusicFromGate() {
+        musicMuted = false;
         syncSoundIcon();
-        if (musicMuted) return;
         const audio = ensureBgMusic();
         if (!audio) return;
         try {
+          audio.muted = false;
+          audio.volume = 0.65;
           const p = audio.play();
           if (p && typeof p.catch === 'function') {
-            p.catch(function () {
-              // Browser autoplay policy will unlock on first user touch/click/key
-            });
+            p.catch(function () {});
           }
         } catch (_e) {
           // Safe fallback
-        }
-      }
-
-      function unlockMusicOnFirstGesture() {
-        if (musicMuted) return;
-        const audio = ensureBgMusic();
-        if (!audio) return;
-        if (audio.paused) {
-          try {
-            const p = audio.play();
-            if (p && typeof p.catch === 'function') {
-              p.catch(function () {});
-            }
-          } catch (_e) {}
         }
       }
 
@@ -582,10 +659,12 @@
         const audio = ensureBgMusic();
         if (!audio) return;
         if (musicMuted) {
+          audio.muted = true;
           try {
             audio.pause();
           } catch (_e) {}
         } else {
+          audio.muted = false;
           try {
             const p = audio.play();
             if (p && typeof p.catch === 'function') {
@@ -605,7 +684,6 @@
             btn.setAttribute('aria-label', 'Show photo ' + (idx + 1));
             btn.addEventListener('click', function (ev) {
               ev.stopPropagation();
-              unlockMusicOnFirstGesture();
               switchToSlide(idx, idx >= activeSlideIdx ? 1 : -1, false);
             });
             galleryDots.appendChild(btn);
@@ -670,7 +748,7 @@
       }
 
       function finishTerminalNow() {
-        if (terminalFinished) return;
+        if (terminalFinished || !gateDismissed) return;
         terminalFinished = true;
         terminalOverlay.classList.add('dismissed');
 
@@ -683,7 +761,7 @@
         lastAutoSwitchAt = nowEpoch + TIMELINE.portraitDurationMs;
 
         scheduleTimer(function () {
-          terminalOverlay.style.display = 'none';
+          terminalOverlay.classList.remove('active');
           galleryDots.classList.add('visible');
         }, 420);
       }
@@ -691,10 +769,12 @@
       function startTerminalIntro() {
         clearAllTimers();
         terminalFinished = false;
+        cycleStartTime = Date.now();
+        prevFrameTime = cycleStartTime;
         activeSlideIdx = 0;
         prevSlideIdx = -1;
         slideProgress = 1;
-        lastAutoSwitchAt = Date.now() + TIMELINE.portraitStartMs + TIMELINE.portraitDurationMs;
+        lastAutoSwitchAt = cycleStartTime + TIMELINE.portraitStartMs + TIMELINE.portraitDurationMs;
         galleryDots.classList.remove('visible');
         updateGalleryDotsUI();
 
@@ -702,10 +782,8 @@
         termStep1.classList.remove('shown');
         termStep2.classList.remove('shown');
         termStep3.classList.remove('shown');
-        terminalOverlay.style.display = 'flex';
         terminalOverlay.classList.remove('dismissed');
-
-        tryAutoplayMusic();
+        terminalOverlay.classList.add('active');
 
         for (let i = 1; i <= TERMINAL_CMD.length; i++) {
           (function (count) {
@@ -713,26 +791,37 @@
               if (!terminalFinished) {
                 cmdTextSpan.textContent = TERMINAL_CMD.slice(0, count);
               }
-            }, count * 34);
+            }, count * 42);
           })(i);
         }
 
         scheduleTimer(function () {
           if (!terminalFinished) termStep1.classList.add('shown');
-        }, 850);
+        }, 1250);
 
         scheduleTimer(function () {
           if (!terminalFinished) termStep2.classList.add('shown');
-        }, 1400);
+        }, 2150);
 
         scheduleTimer(function () {
           if (!terminalFinished) termStep3.classList.add('shown');
-        }, 1900);
+        }, 2950);
 
-        // Hard wall-clock transition at ~2800ms
+        // Hard wall-clock transition at 4200ms
         scheduleTimer(function () {
           finishTerminalNow();
         }, TIMELINE.terminalEndMs);
+      }
+
+      function enterFromMusicGate() {
+        startMusicFromGate();
+        if (gateDismissed) return;
+        gateDismissed = true;
+        musicGateOverlay.classList.add('dismissed');
+        scheduleTimer(function () {
+          musicGateOverlay.style.display = 'none';
+        }, 420);
+        startTerminalIntro();
       }
 
       function updatePortraitLayout() {
@@ -1018,7 +1107,7 @@
        * smooth slide transitions, per-slide captions, and golden-pink blossom clusters.
        */
       function drawPortraitWithBlossomEntrance(elapsedMs, nowEpoch, dtScale) {
-        if (elapsedMs < TIMELINE.portraitStartMs) return;
+        if (!gateDismissed || elapsedMs < TIMELINE.portraitStartMs) return;
 
         const rawProgress = clampNum((elapsedMs - TIMELINE.portraitStartMs) / TIMELINE.portraitDurationMs, 0, 1);
         const eased = easeOutCubic(rawProgress);
@@ -1252,7 +1341,7 @@
        * by glowing stars and blossoms with a trail from below the portrait to the pen tip.
        */
       function drawCenteredNameReveal(elapsedMs, nowMs) {
-        if (elapsedMs < TIMELINE.nameStartMs) return;
+        if (!gateDismissed || elapsedMs < TIMELINE.nameStartMs) return;
 
         const rawProg = clampNum((elapsedMs - TIMELINE.nameStartMs) / TIMELINE.nameDurationMs, 0, 1);
         if (rawProg <= 0) return;
@@ -1369,7 +1458,7 @@
        * Renders the three romantic lines neatly spaced below "FarJana" and above the lower cloud bank
        */
       function drawRomanticLinesBelowName(elapsedMs, nowMs) {
-        if (elapsedMs < TIMELINE.notesStartMs) return;
+        if (!gateDismissed || elapsedMs < TIMELINE.notesStartMs) return;
 
         const nameGeo = getCenteredNameGeometry();
         const maxLineWidth = Math.max(150, viewW * 0.84);
@@ -1515,7 +1604,7 @@
        * Renders "Developer : BaziGarr" centered inside the lower cloud bank (viewH * 0.885)
        */
       function drawDeveloperCredit(elapsedMs) {
-        if (elapsedMs < TIMELINE.creditStartMs) return;
+        if (!gateDismissed || elapsedMs < TIMELINE.creditStartMs) return;
 
         const rawProg = clampNum((elapsedMs - TIMELINE.creditStartMs) / TIMELINE.creditRevealMs, 0, 1);
         const progress = easeOutCubic(rawProg);
@@ -1572,7 +1661,7 @@
       }
 
       function stepBlossomsAndSparkles(dtScale, elapsedMs, nowMs) {
-        if (elapsedMs > TIMELINE.terminalEndMs && blossoms.length < 34 && Math.random() < 0.25) {
+        if (gateDismissed && elapsedMs > TIMELINE.terminalEndMs && blossoms.length < 34 && Math.random() < 0.25) {
           addAmbientBlossom(
             portraitBox.x + portraitBox.w * (0.1 + Math.random() * 0.8),
             portraitBox.y + portraitBox.h * (0.15 + Math.random() * 0.75),
@@ -1595,7 +1684,7 @@
           drawFivePetalBlossom(
             b.x, b.y, b.radius, b.angle,
             b.pinkPetal ? '#ffaddb' : '#ffffff',
-            b.pinkPetal ? 'rgba(255, 145, 210, 0.85)' : 'rgba(255, 255, 255, 0.85)',
+             b.pinkPetal ? 'rgba(255, 145, 210, 0.85)' : 'rgba(255, 255, 255, 0.85)',
             b.alpha
           );
         }
@@ -1639,9 +1728,9 @@
           const dtMs = clampNum(nowEpoch - prevFrameTime, 1, 50);
           prevFrameTime = nowEpoch;
           const dtScale = dtMs / 16.67;
-          const elapsedMs = Math.max(0, nowEpoch - cycleStartTime);
+          const elapsedMs = gateDismissed ? Math.max(0, nowEpoch - cycleStartTime) : 0;
 
-          if (elapsedMs >= TIMELINE.terminalEndMs && !terminalFinished) {
+          if (gateDismissed && elapsedMs >= TIMELINE.terminalEndMs && !terminalFinished) {
             finishTerminalNow();
           }
 
@@ -1653,7 +1742,7 @@
           drawDeveloperCredit(elapsedMs);
           stepBlossomsAndSparkles(dtScale, elapsedMs, nowEpoch);
 
-          if (elapsedMs > TIMELINE.notesStartMs + ROMANTIC_MESSAGES.length * TIMELINE.noteStaggerMs + 850) {
+          if (gateDismissed && elapsedMs > TIMELINE.notesStartMs + ROMANTIC_MESSAGES.length * TIMELINE.noteStaggerMs + 850) {
             showTouchHintOnce();
           }
         } catch (_err) {
@@ -1664,12 +1753,11 @@
       }
 
       function replayAnimation() {
-        cycleStartTime = Date.now();
-        prevFrameTime = cycleStartTime;
         hintShownOnce = false;
         touchHintPill.classList.remove('visible');
         sparkles = [];
         populateSkyAndClouds();
+        startMusicFromGate();
         startTerminalIntro();
       }
 
@@ -1720,12 +1808,16 @@
         }
       }
 
-      // Event listeners for resize, replay, sound toggle, tap-to-skip, swipe/tap, and sparkles
+      // Event listeners for music gate, resize, replay, sound toggle, tap-to-skip, swipe/tap, and sparkles
+      playMusicEnterBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        enterFromMusicGate();
+      });
+
       window.addEventListener('resize', handleResize);
 
       replayBtn.addEventListener('click', function (e) {
         e.stopPropagation();
-        unlockMusicOnFirstGesture();
         replayAnimation();
       });
 
@@ -1735,16 +1827,10 @@
       });
 
       terminalOverlay.addEventListener('click', function () {
-        unlockMusicOnFirstGesture();
         finishTerminalNow();
       });
 
-      window.addEventListener('keydown', function () {
-        unlockMusicOnFirstGesture();
-      }, { passive: true });
-
       skyCanvas.addEventListener('click', function () {
-        unlockMusicOnFirstGesture();
         if (suppressNextClickOnce) {
           suppressNextClickOnce = false;
         }
@@ -1755,7 +1841,6 @@
       });
 
       skyCanvas.addEventListener('pointerdown', function (e) {
-        unlockMusicOnFirstGesture();
         pointerDownActive = true;
         gestureStartX = e.clientX;
         gestureStartY = e.clientY;
@@ -1778,7 +1863,6 @@
       }, { passive: true });
 
       skyCanvas.addEventListener('touchstart', function (e) {
-        unlockMusicOnFirstGesture();
         if (e.touches && e.touches.length > 0) {
           const t = e.touches[0];
           pointerDownActive = true;
@@ -1799,12 +1883,12 @@
         }
       }, { passive: true });
 
-      // Initialize dots, viewport, music autoplay attempt, 5 photo slides, terminal intro, and frame loop
+      // Initialize dots, viewport, audio element, 5 photo slides, and frame loop
       buildGalleryDots();
       handleResize();
-      tryAutoplayMusic();
+      syncSoundIcon();
+      ensureBgMusic();
       beginPhotoLoad();
-      startTerminalIntro();
       requestAnimationFrame(renderFrame);
     })();
   </script>
