@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>FarJana - Starry Sky &amp; Blossom Reveal</title>
   <style>
-    /* Zero external CDN or webfont dependencies: clean base reset & responsive full-bleed layout */
+    /* Self-contained styles with zero external CDN or webfont dependencies */
     *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
@@ -24,7 +24,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
 
-    /* Full-viewport interactive sky canvas */
+    /* Full-screen night sky and animation canvas */
     #skyCanvas {
       position: fixed;
       inset: 0;
@@ -35,7 +35,7 @@
       touch-action: none;
     }
 
-    /* Wall-clock terminal overlay (~2.8s auto-transition + tap/click anywhere to skip) */
+    /* Fast wall-clock terminal overlay (~2.8s auto-transition + tap/click anywhere to skip) */
     #terminalOverlay {
       position: fixed;
       inset: 0;
@@ -160,7 +160,36 @@
       50% { opacity: 0.22; transform: scaleY(0.88); }
     }
 
-    /* Only top-right Replay control button */
+    /* Compact top-left background music toggle matching Replay button */
+    #soundToggleBtn {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 15;
+      width: 40px;
+      height: 40px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(18, 25, 52, 0.74);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    #soundToggleBtn:hover {
+      background: rgba(37, 52, 102, 0.92);
+      transform: scale(1.06);
+      border-color: rgba(255, 224, 150, 0.55);
+    }
+
+    #soundToggleBtn:active {
+      transform: scale(0.94);
+    }
+
+    /* Single top-right replay button */
     #replayBtn {
       position: fixed;
       top: 16px;
@@ -188,19 +217,67 @@
       transform: scale(0.94);
     }
 
-    /* Gentle touch & swipe pill */
+    /* Subtle pagination dots & slide counter beneath the feathered portrait */
+    #galleryDots {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    #galleryDots.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .gallery-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      border: none;
+      padding: 0;
+      background: rgba(255, 246, 226, 0.36);
+      cursor: pointer;
+      transition: width 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .gallery-dot.active {
+      width: 18px;
+      background: #ffd88c;
+      box-shadow: 0 0 9px rgba(255, 216, 140, 0.85);
+    }
+
+    .gallery-count-badge {
+      margin-left: 4px;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: #fff2d4;
+      background: rgba(18, 25, 52, 0.72);
+      border: 1px solid rgba(255, 216, 140, 0.32);
+    }
+
+    /* Gentle touch interaction hint */
     #touchHintPill {
       position: fixed;
-      bottom: 14px;
+      bottom: 18px;
       left: 50%;
       transform: translate(-50%, 8px);
       z-index: 15;
       pointer-events: none;
-      padding: 5px 13px;
+      padding: 6px 14px;
       border-radius: 9999px;
-      font-size: 11.5px;
+      font-size: 12px;
       color: rgba(255, 255, 255, 0.92);
-      background: rgba(17, 24, 51, 0.84);
+      background: rgba(17, 24, 51, 0.82);
       border: 1px solid rgba(255, 255, 255, 0.16);
       white-space: nowrap;
       opacity: 0;
@@ -236,10 +313,24 @@
     </div>
   </div>
 
-  <!-- Full-Screen Starry Sky & Blossom Reveal Canvas -->
+  <!-- Interactive Starry Sky & Blossom Animation Canvas -->
   <canvas id="skyCanvas"></canvas>
 
-  <!-- Only Replay Button in Top-Right -->
+  <!-- Compact Sound Toggle Button in Top-Left -->
+  <button id="soundToggleBtn" type="button" aria-label="Toggle background music" title="Toggle music">
+    <svg id="soundOnSvg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+    </svg>
+    <svg id="soundOffSvg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+      <line x1="23" y1="9" x2="17" y2="15"></line>
+      <line x1="17" y1="9" x2="23" y2="15"></line>
+    </svg>
+  </button>
+
+  <!-- Single Replay Button in Top-Right -->
   <button id="replayBtn" type="button" aria-label="Replay animation" title="Replay">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
@@ -247,8 +338,11 @@
     </svg>
   </button>
 
-  <!-- Touch & Swipe Hint -->
-  <div id="touchHintPill">Swipe photo to slide • Touch sky ✨</div>
+  <!-- Pagination Dots Below Portrait -->
+  <div id="galleryDots" aria-label="Photo slides"></div>
+
+  <!-- Touch Hint -->
+  <div id="touchHintPill">Swipe or tap photo to slide • Touch sky for stars ✨</div>
 
   <script>
     (function () {
@@ -260,20 +354,38 @@
         'Love u soo much 😘',
         'Umaaaaaaahhhhhhh myy maam 🫀😘'
       ];
-      const TERMINAL_CMD = './farjana_bouu_jaaan.sh';
       const DEVELOPER_CREDIT = 'Developer : BaziGarr';
+      const TERMINAL_CMD = './farjana_bouu_jaaan.sh';
+      const AUTO_SWITCH_MS = 3000;
+      const MUSIC_SRC = './music.mp3';
 
-      // Multi-photo list: upload photo2.jpg, photo3.jpg, etc. next to index.html; missing files are skipped automatically
-      const PHOTO_LIST = [
-        './1000100457.jpg',
-        './photo2.jpg',
-        './photo3.jpg',
-        './photo4.jpg',
-        './photo5.jpg'
+      const PHOTO_SLIDES = [
+        {
+          src: './1000100457.jpg',
+          caption: 'My favorite view in the whole sky ✨',
+          badge: '01 / 05'
+        },
+        {
+          src: './photo2.jpg',
+          caption: 'Every moment with you feels like magic ~',
+          badge: '02 / 05'
+        },
+        {
+          src: './photo3.jpg',
+          caption: 'Meri duniya, meri Bouu Jaaan 💕',
+          badge: '03 / 05'
+        },
+        {
+          src: './photo4.jpg',
+          caption: 'Tumhari muskaan hi sab kuch hai 😘',
+          badge: '04 / 05'
+        },
+        {
+          src: './photo5.jpg',
+          caption: 'Forever yours under these stars 🌙',
+          badge: '05 / 05'
+        }
       ];
-
-      const AUTO_SWITCH_INTERVAL_MS = 2000;
-      const SLIDE_ANIM_MS = 440;
 
       // Wall-clock timeline offsets (milliseconds since cycleStartTime)
       const TIMELINE = {
@@ -286,7 +398,7 @@
         noteStaggerMs: 920,
         noteRevealMs: 1050,
         creditStartMs: 8950,
-        creditDurationMs: 1150
+        creditRevealMs: 1100
       };
 
       // DOM elements
@@ -295,15 +407,22 @@
       const termStep1 = document.getElementById('termStep1');
       const termStep2 = document.getElementById('termStep2');
       const termStep3 = document.getElementById('termStep3');
+      const soundToggleBtn = document.getElementById('soundToggleBtn');
+      const soundOnSvg = document.getElementById('soundOnSvg');
+      const soundOffSvg = document.getElementById('soundOffSvg');
       const replayBtn = document.getElementById('replayBtn');
+      const galleryDots = document.getElementById('galleryDots');
       const touchHintPill = document.getElementById('touchHintPill');
 
       const skyCanvas = document.getElementById('skyCanvas');
       const ctx = skyCanvas.getContext('2d');
 
-      // Offscreen buffers for soft elliptical feathering and left-to-right text reveals
+      // Offscreen buffers for feathered compositing and left-to-right text reveals
       const portraitCanvas = document.createElement('canvas');
       const portraitCtx = portraitCanvas.getContext('2d');
+
+      const prevPortraitCanvas = document.createElement('canvas');
+      const prevPortraitCtx = prevPortraitCanvas.getContext('2d');
 
       const nameCanvas = document.createElement('canvas');
       const nameCtx = nameCanvas.getContext('2d');
@@ -330,18 +449,34 @@
       let blossoms = [];
       let sparkles = [];
 
-      // Multi-photo gallery state + 2s auto-switch + manual swipe/drag
-      let photoSlots = [];
-      let currentPhotoIndex = 0;
-      let prevPhotoIndex = 0;
-      let slideTransitionStartMs = 0;
-      let slideDirection = 1; // 1 = next (slide left), -1 = previous (slide right)
-      let lastAutoSwitchAnchorMs = 0;
-      let isDraggingGallery = false;
-      let dragStartX = 0;
-      let dragStartY = 0;
-      let dragOffsetX = 0;
-      let dragHasMoved = false;
+      // 5-slide gallery state (always keeps all 5 slides browsable with fallback preview if file missing)
+      const slideRecords = PHOTO_SLIDES.map(function (item, idx) {
+        return {
+          index: idx,
+          src: item.src,
+          caption: item.caption,
+          badge: item.badge,
+          img: null,
+          loaded: false
+        };
+      });
+
+      let activeSlideIdx = 0;
+      let prevSlideIdx = -1;
+      let slideDir = 1;
+      let slideProgress = 1;
+      let lastAutoSwitchAt = 0;
+
+      // Swipe / drag / side-tap gesture state
+      let pointerDownActive = false;
+      let gestureStartX = 0;
+      let gestureStartY = 0;
+      let gestureStartAt = 0;
+      let suppressNextClickOnce = false;
+
+      // Background audio state
+      let bgMusic = null;
+      let musicMuted = false;
 
       // Wall-clock timing & control state
       let cycleStartTime = Date.now();
@@ -387,32 +522,190 @@
         }, 3200);
       }
 
+      function syncSoundIcon() {
+        const showUnmuted = !musicMuted;
+        soundOnSvg.style.display = showUnmuted ? 'block' : 'none';
+        soundOffSvg.style.display = showUnmuted ? 'none' : 'block';
+      }
+
+      function ensureBgMusic() {
+        if (bgMusic) return bgMusic;
+        try {
+          const audio = new Audio(MUSIC_SRC);
+          audio.loop = true;
+          audio.preload = 'auto';
+          audio.volume = 0.55;
+          audio.addEventListener('error', function () {
+            // Silently ignore if ./music.mp3 is not yet uploaded
+          });
+          bgMusic = audio;
+        } catch (_e) {
+          bgMusic = null;
+        }
+        return bgMusic;
+      }
+
+      function tryAutoplayMusic() {
+        syncSoundIcon();
+        if (musicMuted) return;
+        const audio = ensureBgMusic();
+        if (!audio) return;
+        try {
+          const p = audio.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(function () {
+              // Browser autoplay policy will unlock on first user touch/click/key
+            });
+          }
+        } catch (_e) {
+          // Safe fallback
+        }
+      }
+
+      function unlockMusicOnFirstGesture() {
+        if (musicMuted) return;
+        const audio = ensureBgMusic();
+        if (!audio) return;
+        if (audio.paused) {
+          try {
+            const p = audio.play();
+            if (p && typeof p.catch === 'function') {
+              p.catch(function () {});
+            }
+          } catch (_e) {}
+        }
+      }
+
+      function toggleMusicMute() {
+        musicMuted = !musicMuted;
+        syncSoundIcon();
+        const audio = ensureBgMusic();
+        if (!audio) return;
+        if (musicMuted) {
+          try {
+            audio.pause();
+          } catch (_e) {}
+        } else {
+          try {
+            const p = audio.play();
+            if (p && typeof p.catch === 'function') {
+              p.catch(function () {});
+            }
+          } catch (_e) {}
+        }
+      }
+
+      function buildGalleryDots() {
+        galleryDots.innerHTML = '';
+        for (let i = 0; i < slideRecords.length; i++) {
+          (function (idx) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'gallery-dot' + (idx === activeSlideIdx ? ' active' : '');
+            btn.setAttribute('aria-label', 'Show photo ' + (idx + 1));
+            btn.addEventListener('click', function (ev) {
+              ev.stopPropagation();
+              unlockMusicOnFirstGesture();
+              switchToSlide(idx, idx >= activeSlideIdx ? 1 : -1, false);
+            });
+            galleryDots.appendChild(btn);
+          })(i);
+        }
+
+        const badgeSpan = document.createElement('span');
+        badgeSpan.id = 'galleryCountBadge';
+        badgeSpan.className = 'gallery-count-badge';
+        badgeSpan.textContent = slideRecords[activeSlideIdx].badge;
+        galleryDots.appendChild(badgeSpan);
+      }
+
+      function updateGalleryDotsUI() {
+        const dotEls = galleryDots.querySelectorAll('.gallery-dot');
+        for (let i = 0; i < dotEls.length; i++) {
+          dotEls[i].classList.toggle('active', i === activeSlideIdx);
+        }
+        const badgeSpan = document.getElementById('galleryCountBadge');
+        if (badgeSpan && slideRecords[activeSlideIdx]) {
+          badgeSpan.textContent = slideRecords[activeSlideIdx].badge;
+        }
+        if (terminalFinished) {
+          galleryDots.classList.add('visible');
+        }
+      }
+
+      function switchToSlide(targetIdx, direction, fromAuto) {
+        const total = slideRecords.length;
+        if (total <= 1) return;
+        const normalized = ((targetIdx % total) + total) % total;
+
+        if (normalized === activeSlideIdx && slideProgress >= 0.99) {
+          lastAutoSwitchAt = Date.now();
+          updateGalleryDotsUI();
+          return;
+        }
+
+        prevSlideIdx = activeSlideIdx;
+        activeSlideIdx = normalized;
+        slideDir = direction >= 0 ? 1 : -1;
+        slideProgress = 0;
+        lastAutoSwitchAt = Date.now();
+        updateGalleryDotsUI();
+
+        // Burst blossoms & sparkles on slide change
+        const cx = portraitBox.x + portraitBox.w * 0.5;
+        const cy = portraitBox.y + portraitBox.h * 0.5;
+        for (let s = 0; s < 10; s++) {
+          addSparkle(
+            cx + (Math.random() - 0.5) * portraitBox.w * 0.65,
+            cy + (Math.random() - 0.5) * portraitBox.h * 0.65,
+            (Math.random() - 0.5) * 1.35,
+            -0.35 - Math.random() * 1.05,
+            s % 2 === 0
+          );
+        }
+
+        if (!fromAuto) {
+          lastAutoSwitchAt = Date.now();
+        }
+      }
+
       function finishTerminalNow() {
         if (terminalFinished) return;
         terminalFinished = true;
         terminalOverlay.classList.add('dismissed');
 
-        const nowMs = Date.now();
-        const elapsed = nowMs - cycleStartTime;
+        const nowEpoch = Date.now();
+        const elapsed = nowEpoch - cycleStartTime;
         if (elapsed < TIMELINE.portraitStartMs) {
-          cycleStartTime = nowMs - TIMELINE.portraitStartMs;
+          cycleStartTime = nowEpoch - TIMELINE.portraitStartMs;
         }
-        lastAutoSwitchAnchorMs = nowMs;
+        // Start counting the 3000ms auto-switch interval right after portrait reveal finishes
+        lastAutoSwitchAt = nowEpoch + TIMELINE.portraitDurationMs;
 
         scheduleTimer(function () {
           terminalOverlay.style.display = 'none';
+          galleryDots.classList.add('visible');
         }, 420);
       }
 
       function startTerminalIntro() {
         clearAllTimers();
         terminalFinished = false;
+        activeSlideIdx = 0;
+        prevSlideIdx = -1;
+        slideProgress = 1;
+        lastAutoSwitchAt = Date.now() + TIMELINE.portraitStartMs + TIMELINE.portraitDurationMs;
+        galleryDots.classList.remove('visible');
+        updateGalleryDotsUI();
+
         cmdTextSpan.textContent = '';
         termStep1.classList.remove('shown');
         termStep2.classList.remove('shown');
         termStep3.classList.remove('shown');
         terminalOverlay.style.display = 'flex';
         terminalOverlay.classList.remove('dismissed');
+
+        tryAutoplayMusic();
 
         for (let i = 1; i <= TERMINAL_CMD.length; i++) {
           (function (count) {
@@ -443,11 +736,12 @@
       }
 
       function updatePortraitLayout() {
-        const pw = clampNum(Math.min(viewW * 0.58, viewH * 0.27), 160, 270);
-        const ph = pw * 1.2;
+        const pw = clampNum(Math.min(viewW * 0.54, viewH * 0.24), 148, 245);
+        const ph = pw * 1.18;
         const px = viewW * 0.5 - pw * 0.5;
-        const py = clampNum(viewH * 0.066, 18, viewH * 0.098);
+        const py = clampNum(viewH * 0.058, 16, viewH * 0.082);
         portraitBox = { x: px, y: py, w: pw, h: ph };
+        galleryDots.style.top = Math.round(py + ph + 5) + 'px';
       }
 
       function addAmbientBlossom(x, y, randomAlpha) {
@@ -547,184 +841,28 @@
         }
       }
 
-      // Load candidate gallery photos; missing images fail quietly without broken UI
       function beginPhotoLoad() {
-        photoSlots = [];
-        for (let i = 0; i < PHOTO_LIST.length; i++) {
-          photoSlots.push(null);
-        }
-
-        for (let idx = 0; idx < PHOTO_LIST.length; idx++) {
-          (function (slotIdx, srcPath) {
+        for (let idx = 0; idx < slideRecords.length; idx++) {
+          (function (record) {
             try {
               const img = new Image();
               img.onload = function () {
                 if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-                  photoSlots[slotIdx] = img;
+                  record.img = img;
+                  record.loaded = true;
                 }
               };
               img.onerror = function () {
-                photoSlots[slotIdx] = null;
+                record.img = null;
+                record.loaded = false;
               };
-              img.src = srcPath;
+              img.src = record.src;
             } catch (_e) {
-              photoSlots[slotIdx] = null;
+              record.img = null;
+              record.loaded = false;
             }
-          })(idx, PHOTO_LIST[idx]);
+          })(slideRecords[idx]);
         }
-      }
-
-      function getLoadedPhotos() {
-        const list = [];
-        for (let i = 0; i < photoSlots.length; i++) {
-          if (photoSlots[i]) {
-            list.push(photoSlots[i]);
-          }
-        }
-        return list;
-      }
-
-      function spawnSlideBlossomBurst() {
-        const cx = portraitBox.x + portraitBox.w * 0.5;
-        const cy = portraitBox.y + portraitBox.h * 0.48;
-        for (let i = 0; i < 16; i++) {
-          const ang = (i / 16) * Math.PI * 2 + Math.random() * 0.35;
-          const spd = 0.65 + Math.random() * 1.1;
-          addSparkle(
-            cx + Math.cos(ang) * (portraitBox.w * 0.16),
-            cy + Math.sin(ang) * (portraitBox.h * 0.16),
-            Math.cos(ang) * spd,
-            Math.sin(ang) * spd,
-            i % 2 === 0
-          );
-        }
-      }
-
-      function goToPhotoSlide(targetIdx, dirHint, fromAutoSwitch) {
-        const available = getLoadedPhotos();
-        if (available.length <= 1) return;
-
-        const count = available.length;
-        const normalized = ((targetIdx % count) + count) % count;
-        const nowMs = Date.now();
-        lastAutoSwitchAnchorMs = nowMs;
-
-        if (normalized === currentPhotoIndex) return;
-
-        prevPhotoIndex = currentPhotoIndex;
-        currentPhotoIndex = normalized;
-        slideDirection = dirHint || 1;
-        slideTransitionStartMs = nowMs;
-        if (!fromAutoSwitch) {
-          spawnSlideBlossomBurst();
-        } else if (Math.random() < 0.75) {
-          spawnSlideBlossomBurst();
-        }
-      }
-
-      function stepAutoSwitch(elapsedMs, nowEpoch) {
-        const available = getLoadedPhotos();
-        if (available.length <= 1) return;
-
-        // Start 2s auto-switch once initial portrait reveal has completed
-        const portraitReadyMs = TIMELINE.portraitStartMs + TIMELINE.portraitDurationMs;
-        if (elapsedMs < portraitReadyMs) {
-          lastAutoSwitchAnchorMs = nowEpoch;
-          return;
-        }
-
-        if (isDraggingGallery) {
-          lastAutoSwitchAnchorMs = nowEpoch;
-          return;
-        }
-
-        if (lastAutoSwitchAnchorMs <= 0) {
-          lastAutoSwitchAnchorMs = nowEpoch;
-          return;
-        }
-
-        if (nowEpoch - lastAutoSwitchAnchorMs >= AUTO_SWITCH_INTERVAL_MS) {
-          goToPhotoSlide(currentPhotoIndex + 1, 1, true);
-        }
-      }
-
-      function isPointNearPortrait(clientX, clientY) {
-        const padX = 20;
-        const padY = 22;
-        return (
-          clientX >= portraitBox.x - padX &&
-          clientX <= portraitBox.x + portraitBox.w + padX &&
-          clientY >= portraitBox.y - padY &&
-          clientY <= portraitBox.y + portraitBox.h + padY + 26
-        );
-      }
-
-      function checkPaginationDotClick(clientX, clientY) {
-        const available = getLoadedPhotos();
-        if (available.length <= 1) return false;
-
-        const cx = portraitBox.x + portraitBox.w * 0.5;
-        const dotsY = portraitBox.y + portraitBox.h + 5;
-        if (Math.abs(clientY - dotsY) > 16) return false;
-
-        const dotGap = 13;
-        const totalW = (available.length - 1) * dotGap;
-        for (let d = 0; d < available.length; d++) {
-          const dx = cx - totalW * 0.5 + d * dotGap;
-          if (Math.abs(clientX - dx) <= 10) {
-            const activeIdx = ((currentPhotoIndex % available.length) + available.length) % available.length;
-            const dir = d >= activeIdx ? 1 : -1;
-            goToPhotoSlide(d, dir, false);
-            return true;
-          }
-        }
-        return false;
-      }
-
-      function drawSinglePhotoSlide(targetCtx, photoImg, pw, ph, offsetX, scaleFactor, alphaFactor) {
-        if (alphaFactor <= 0.01) return;
-        targetCtx.save();
-        targetCtx.globalAlpha = clampNum(alphaFactor, 0, 1);
-        targetCtx.translate(pw * 0.5 + offsetX, ph * 0.5);
-        targetCtx.scale(scaleFactor, scaleFactor);
-        targetCtx.translate(-pw * 0.5, -ph * 0.5);
-
-        if (photoImg && photoImg.naturalWidth > 0 && photoImg.naturalHeight > 0) {
-          const imgRatio = photoImg.naturalWidth / photoImg.naturalHeight;
-          const boxRatio = pw / ph;
-          let drawW = pw;
-          let drawH = ph;
-          let drawX = 0;
-          let drawY = 0;
-
-          if (imgRatio > boxRatio) {
-            drawW = pw;
-            drawH = pw / imgRatio;
-            drawY = (ph - drawH) * 0.5;
-          } else {
-            drawH = ph;
-            drawW = ph * imgRatio;
-            drawX = (pw - drawW) * 0.5;
-          }
-          targetCtx.drawImage(photoImg, drawX, drawY, drawW, drawH);
-        } else {
-          // Graceful fallback silhouette while loading or if no photo is available yet
-          const silGrad = targetCtx.createLinearGradient(0, 0, 0, ph);
-          silGrad.addColorStop(0, 'rgba(255, 216, 186, 0.92)');
-          silGrad.addColorStop(0.55, 'rgba(232, 168, 224, 0.76)');
-          silGrad.addColorStop(1, 'rgba(130, 145, 225, 0.25)');
-          targetCtx.fillStyle = silGrad;
-
-          targetCtx.beginPath();
-          targetCtx.arc(pw * 0.5, ph * 0.34, pw * 0.19, 0, Math.PI * 2);
-          targetCtx.fill();
-
-          targetCtx.beginPath();
-          targetCtx.ellipse(pw * 0.5, ph * 0.74, pw * 0.33, ph * 0.26, 0, Math.PI, Math.PI * 2);
-          targetCtx.fill();
-        }
-
-        targetCtx.restore();
       }
 
       function drawFivePetalBlossom(x, y, radius, rotation, petalFill, glowColor, alpha) {
@@ -791,16 +929,111 @@
       }
 
       /**
-       * Aspect-ratio-safe swipeable multi-photo portrait reveal with fallback silhouette,
-       * wide soft elliptical night-sky feathering, golden-pink 5-petal flower & star cluster entrance,
-       * 2s smooth auto-switch, manual swipe/drag, and pagination dots.
+       * Renders a single slide (loaded photo or clean fallback card) with a wide soft feathered mask.
        */
-      function drawPortraitWithBlossomEntrance(elapsedMs, nowMs) {
+      function renderFeatheredSlideToBuffer(targetCanvas, targetCtx, record, pw, ph) {
+        const bufW = Math.ceil(pw * pixelRatio);
+        const bufH = Math.ceil(ph * pixelRatio);
+        if (targetCanvas.width !== bufW || targetCanvas.height !== bufH) {
+          targetCanvas.width = bufW;
+          targetCanvas.height = bufH;
+        }
+
+        targetCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+        targetCtx.clearRect(0, 0, pw, ph);
+
+        targetCtx.save();
+        if (record && record.loaded && record.img && record.img.naturalWidth > 0 && record.img.naturalHeight > 0) {
+          const imgRatio = record.img.naturalWidth / record.img.naturalHeight;
+          const boxRatio = pw / ph;
+          let drawW = pw;
+          let drawH = ph;
+          let drawX = 0;
+          let drawY = 0;
+
+          if (imgRatio > boxRatio) {
+            drawW = pw;
+            drawH = pw / imgRatio;
+            drawY = (ph - drawH) * 0.5;
+          } else {
+            drawH = ph;
+            drawW = ph * imgRatio;
+            drawX = (pw - drawW) * 0.5;
+          }
+          targetCtx.drawImage(record.img, drawX, drawY, drawW, drawH);
+        } else {
+          // Clean fallback portrait preview when a file is missing or still loading locally
+          const idx = record ? record.index : 0;
+          const palettes = [
+            ['#ffcf9e', '#e79ec8', '#5664b8'],
+            ['#ffd9a6', '#f29cb8', '#4c5eb0'],
+            ['#ffc4d6', '#d697e8', '#4458a8'],
+            ['#ffe0b2', '#e8a8d8', '#4d60b2'],
+            ['#f8c8dc', '#b89be8', '#3f529e']
+          ];
+          const pal = palettes[idx % palettes.length];
+          const silGrad = targetCtx.createLinearGradient(0, 0, 0, ph);
+          silGrad.addColorStop(0, pal[0]);
+          silGrad.addColorStop(0.55, pal[1]);
+          silGrad.addColorStop(1, pal[2]);
+          targetCtx.fillStyle = silGrad;
+          targetCtx.fillRect(0, 0, pw, ph);
+
+          targetCtx.fillStyle = 'rgba(255, 248, 238, 0.82)';
+          targetCtx.beginPath();
+          targetCtx.arc(pw * 0.5, ph * 0.34, pw * 0.17, 0, Math.PI * 2);
+          targetCtx.fill();
+
+          targetCtx.beginPath();
+          targetCtx.ellipse(pw * 0.5, ph * 0.72, pw * 0.31, ph * 0.24, 0, Math.PI, Math.PI * 2);
+          targetCtx.fill();
+
+          targetCtx.fillStyle = 'rgba(12, 18, 46, 0.72)';
+          targetCtx.font = '600 ' + Math.max(11, Math.round(pw * 0.068)) + 'px -apple-system, sans-serif';
+          targetCtx.textAlign = 'center';
+          targetCtx.fillText('Slide ' + (idx + 1) + ' / 5', pw * 0.5, ph * 0.9);
+        }
+
+        // Wide soft feathered mask blending edges smoothly into the night sky
+        targetCtx.globalCompositeOperation = 'destination-in';
+        targetCtx.save();
+        targetCtx.translate(pw * 0.5, ph * 0.48);
+        targetCtx.scale(0.5, 0.48);
+        const outerR = Math.max(pw, ph) * 1.06;
+        const radialMask = targetCtx.createRadialGradient(0, 0, outerR * 0.34, 0, 0, outerR);
+        radialMask.addColorStop(0, 'rgba(0, 0, 0, 1)');
+        radialMask.addColorStop(0.72, 'rgba(0, 0, 0, 0.94)');
+        radialMask.addColorStop(0.9, 'rgba(0, 0, 0, 0.42)');
+        radialMask.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        targetCtx.fillStyle = radialMask;
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, outerR, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.restore();
+        targetCtx.restore();
+      }
+
+      /**
+       * Aspect-ratio-safe multi-photo portrait reveal with 3000ms auto-switch,
+       * smooth slide transitions, per-slide captions, and golden-pink blossom clusters.
+       */
+      function drawPortraitWithBlossomEntrance(elapsedMs, nowEpoch, dtScale) {
         if (elapsedMs < TIMELINE.portraitStartMs) return;
 
         const rawProgress = clampNum((elapsedMs - TIMELINE.portraitStartMs) / TIMELINE.portraitDurationMs, 0, 1);
         const eased = easeOutCubic(rawProgress);
         if (eased <= 0.01) return;
+
+        // Auto-switch every 3000ms (3 seconds) after portrait reveal completes
+        if (rawProgress >= 0.99 && slideRecords.length > 1) {
+          if (nowEpoch - lastAutoSwitchAt >= AUTO_SWITCH_MS && slideProgress >= 1) {
+            switchToSlide(activeSlideIdx + 1, 1, true);
+          }
+        }
+
+        if (slideProgress < 1) {
+          slideProgress = clampNum(slideProgress + 0.062 * dtScale, 0, 1);
+        }
 
         const pw = Math.round(portraitBox.w);
         const ph = Math.round(portraitBox.h);
@@ -842,69 +1075,7 @@
           );
         }
 
-        const bufW = Math.ceil(pw * pixelRatio);
-        const bufH = Math.ceil(ph * pixelRatio);
-        if (portraitCanvas.width !== bufW || portraitCanvas.height !== bufH) {
-          portraitCanvas.width = bufW;
-          portraitCanvas.height = bufH;
-        }
-
-        portraitCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-        portraitCtx.clearRect(0, 0, pw, ph);
-
-        const availablePhotos = getLoadedPhotos();
-        const totalLoaded = availablePhotos.length;
-
-        if (totalLoaded > 0) {
-          const safeCurrIdx = ((currentPhotoIndex % totalLoaded) + totalLoaded) % totalLoaded;
-          const safePrevIdx = ((prevPhotoIndex % totalLoaded) + totalLoaded) % totalLoaded;
-          const currImg = availablePhotos[safeCurrIdx];
-          const prevImg = availablePhotos[safePrevIdx];
-
-          const transElapsed = nowMs - slideTransitionStartMs;
-          const isSlideAnimating = totalLoaded > 1 && slideTransitionStartMs > 0 && transElapsed < SLIDE_ANIM_MS;
-
-          if (isSlideAnimating) {
-            const p = easeOutCubic(clampNum(transElapsed / SLIDE_ANIM_MS, 0, 1));
-            const outX = -slideDirection * pw * p;
-            const inX = slideDirection * pw * (1 - p);
-
-            drawSinglePhotoSlide(portraitCtx, prevImg, pw, ph, outX, 1 - 0.06 * p, 1 - 0.35 * p);
-            drawSinglePhotoSlide(portraitCtx, currImg, pw, ph, inX, 0.94 + 0.06 * p, 0.65 + 0.35 * p);
-          } else if (isDraggingGallery && totalLoaded > 1 && Math.abs(dragOffsetX) > 1) {
-            const clampedDrag = clampNum(dragOffsetX, -pw * 0.92, pw * 0.92);
-            const neighborDir = clampedDrag < 0 ? 1 : -1;
-            const neighborIdx = (safeCurrIdx + neighborDir + totalLoaded) % totalLoaded;
-            const neighborImg = availablePhotos[neighborIdx];
-            const dragRatio = clampNum(Math.abs(clampedDrag) / pw, 0, 1);
-
-            drawSinglePhotoSlide(portraitCtx, currImg, pw, ph, clampedDrag, 1 - 0.05 * dragRatio, 1 - 0.25 * dragRatio);
-            drawSinglePhotoSlide(portraitCtx, neighborImg, pw, ph, clampedDrag + neighborDir * pw, 0.95 + 0.05 * dragRatio, 0.75 + 0.25 * dragRatio);
-          } else {
-            drawSinglePhotoSlide(portraitCtx, currImg, pw, ph, 0, 1, 1);
-          }
-        } else {
-          drawSinglePhotoSlide(portraitCtx, null, pw, ph, 0, 1, 1);
-        }
-
-        // Wide soft elliptical feathering mask blending into the night sky
-        portraitCtx.save();
-        portraitCtx.globalCompositeOperation = 'destination-in';
-        portraitCtx.translate(pw * 0.5, ph * 0.48);
-        portraitCtx.scale(0.5, 0.48);
-        const outerR = Math.max(pw, ph) * 1.06;
-        const radialMask = portraitCtx.createRadialGradient(0, 0, outerR * 0.34, 0, 0, outerR);
-        radialMask.addColorStop(0, 'rgba(0, 0, 0, 1)');
-        radialMask.addColorStop(0.72, 'rgba(0, 0, 0, 0.94)');
-        radialMask.addColorStop(0.9, 'rgba(0, 0, 0, 0.42)');
-        radialMask.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        portraitCtx.fillStyle = radialMask;
-        portraitCtx.beginPath();
-        portraitCtx.arc(0, 0, outerR, 0, Math.PI * 2);
-        portraitCtx.fill();
-        portraitCtx.restore();
-
-        // Warm golden-pink ambient aura behind the portrait
+        // Warm golden-pink glow behind the portrait
         for (let b = 0; b < 3; b++) {
           const ang = b * 2.1 + elapsedMs * 0.0005;
           const bx = cx + Math.cos(ang) * pw * 0.22;
@@ -919,33 +1090,57 @@
           ctx.fill();
         }
 
+        const slideEase = easeOutCubic(slideProgress);
+        const slideSpan = pw * 0.34;
         const scale = 0.88 + 0.12 * eased;
         const drawW = pw * scale;
         const drawH = ph * scale;
+
+        const currentRec = slideRecords[activeSlideIdx] || slideRecords[0];
+        const prevRec = (prevSlideIdx >= 0 && prevSlideIdx < slideRecords.length)
+          ? slideRecords[prevSlideIdx]
+          : null;
+
+        if (prevRec && slideProgress < 1) {
+          renderFeatheredSlideToBuffer(prevPortraitCanvas, prevPortraitCtx, prevRec, pw, ph);
+          const outShiftX = -slideDir * slideSpan * slideEase;
+          ctx.save();
+          ctx.globalAlpha = clampNum(eased * 1.15 * (1 - slideEase), 0, 1);
+          ctx.drawImage(prevPortraitCanvas, cx + outShiftX - drawW * 0.5, cy - drawH * 0.5, drawW, drawH);
+          ctx.restore();
+        }
+
+        renderFeatheredSlideToBuffer(portraitCanvas, portraitCtx, currentRec, pw, ph);
+        const inShiftX = slideProgress < 1 ? slideDir * slideSpan * (1 - slideEase) : 0;
+        const inAlphaFactor = slideProgress < 1 ? (0.25 + 0.75 * slideEase) : 1;
+
         ctx.save();
-        ctx.globalAlpha = clampNum(eased * 1.15, 0, 1);
-        ctx.drawImage(portraitCanvas, cx - drawW * 0.5, cy - drawH * 0.5, drawW, drawH);
+        ctx.globalAlpha = clampNum(eased * 1.15 * inAlphaFactor, 0, 1);
+        ctx.drawImage(portraitCanvas, cx + inShiftX - drawW * 0.5, cy - drawH * 0.5, drawW, drawH);
         ctx.restore();
 
-        // Glowing pagination dots beneath portrait when 2 or more photos are loaded
-        if (totalLoaded > 1 && eased > 0.6) {
-          const activeIdx = ((currentPhotoIndex % totalLoaded) + totalLoaded) % totalLoaded;
-          const dotGap = 13;
-          const totalDotsW = (totalLoaded - 1) * dotGap;
-          const dotsY = portraitBox.y + portraitBox.h + 5;
+        // Display current slide's caption smoothly below dots and above "FarJana"
+        if (currentRec && currentRec.caption && rawProgress > 0.35) {
+          const capFade = clampNum((rawProgress - 0.35) / 0.65, 0, 1);
+          const capFontSize = Math.round(clampNum(viewW * 0.036, 12, 16));
+          const capY = Math.round(portraitBox.y + portraitBox.h + 22 + capFontSize * 0.45);
 
           ctx.save();
-          ctx.globalAlpha = clampNum((eased - 0.6) * 2.2, 0, 0.92);
-          for (let d = 0; d < totalLoaded; d++) {
-            const dx = cx - totalDotsW * 0.5 + d * dotGap;
-            const isActive = d === activeIdx;
-            ctx.fillStyle = isActive ? '#ffe6f5' : 'rgba(255, 255, 255, 0.36)';
-            ctx.shadowColor = isActive ? 'rgba(255, 175, 224, 0.95)' : 'transparent';
-            ctx.shadowBlur = isActive ? 8 : 0;
-            ctx.beginPath();
-            ctx.arc(dx, dotsY, isActive ? 3.0 : 2.0, 0, Math.PI * 2);
-            ctx.fill();
+          ctx.font = 'italic 500 ' + capFontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.shadowColor = 'rgba(255, 198, 138, 0.82)';
+          ctx.shadowBlur = 11;
+
+          if (prevRec && prevRec.caption && slideProgress < 1) {
+            ctx.globalAlpha = capFade * (1 - slideEase);
+            ctx.fillStyle = '#ffe5f3';
+            ctx.fillText(prevRec.caption, viewW * 0.5 - slideDir * 14 * slideEase, capY);
           }
+
+          ctx.globalAlpha = capFade * (slideProgress < 1 ? (0.3 + 0.7 * slideEase) : 1);
+          ctx.fillStyle = '#fff2d2';
+          ctx.fillText(currentRec.caption, viewW * 0.5 + (slideProgress < 1 ? slideDir * 14 * (1 - slideEase) : 0), capY);
           ctx.restore();
         }
       }
@@ -997,7 +1192,7 @@
         const centerX = viewW * 0.5;
         const boxLeft = Math.round(centerX - boxW * 0.5);
         const boxTop = Math.round(
-          clampNum(portraitBox.y + portraitBox.h + fontSize * 0.34, viewH * 0.375, viewH * 0.51)
+          clampNum(portraitBox.y + portraitBox.h + 44, viewH * 0.39, viewH * 0.52)
         );
 
         return {
@@ -1178,11 +1373,11 @@
 
         const nameGeo = getCenteredNameGeometry();
         const maxLineWidth = Math.max(150, viewW * 0.84);
-        const cloudCeilingY = viewH * 0.83;
-        const startY = nameGeo.boxTop + nameGeo.boxH + Math.max(10, nameGeo.fontSize * 0.25);
-        const availableHeight = Math.max(68, cloudCeilingY - startY);
+        const cloudCeilingY = viewH * 0.825;
+        const startY = nameGeo.boxTop + nameGeo.boxH + Math.max(8, nameGeo.fontSize * 0.22);
+        const availableHeight = Math.max(64, cloudCeilingY - startY);
 
-        let lineFontSize = Math.round(clampNum(viewW * 0.044, 13.5, 21.5));
+        let lineFontSize = Math.round(clampNum(viewW * 0.043, 13, 21));
         let wrappedGroups = [];
         let totalWrappedLines = 0;
 
@@ -1197,7 +1392,7 @@
             totalWrappedLines += parts.length;
           }
 
-          const neededH = totalWrappedLines * (lineFontSize * 1.36) + (ROMANTIC_MESSAGES.length - 1) * (lineFontSize * 0.28);
+          const neededH = totalWrappedLines * (lineFontSize * 1.34) + (ROMANTIC_MESSAGES.length - 1) * (lineFontSize * 0.25);
           if (neededH <= availableHeight || lineFontSize <= 11) {
             break;
           }
@@ -1205,8 +1400,8 @@
         }
 
         const activeLineFont = 'italic 600 ' + lineFontSize + 'px ' + nameGeo.scriptFont + ', "Segoe UI", sans-serif';
-        const lineStep = lineFontSize * 1.35;
-        const groupGap = lineFontSize * 0.28;
+        const lineStep = lineFontSize * 1.34;
+        const groupGap = lineFontSize * 0.25;
 
         const bufW = Math.ceil(clampNum(maxLineWidth + 36, 180, viewW * 0.94));
         const bufH = Math.ceil(clampNum(totalWrappedLines * lineStep + ROMANTIC_MESSAGES.length * groupGap + 24, 56, availableHeight + 24));
@@ -1317,22 +1512,20 @@
       }
 
       /**
-       * Renders "Developer : BaziGarr" centered inside the lower cloud bank area (viewH * 0.885)
-       * right after the third romantic message finishes.
+       * Renders "Developer : BaziGarr" centered inside the lower cloud bank (viewH * 0.885)
        */
       function drawDeveloperCredit(elapsedMs) {
         if (elapsedMs < TIMELINE.creditStartMs) return;
 
-        const rawProg = clampNum((elapsedMs - TIMELINE.creditStartMs) / TIMELINE.creditDurationMs, 0, 1);
-        if (rawProg <= 0) return;
-
+        const rawProg = clampNum((elapsedMs - TIMELINE.creditStartMs) / TIMELINE.creditRevealMs, 0, 1);
         const progress = easeOutCubic(rawProg);
-        const fontSize = Math.round(clampNum(viewW * 0.036, 12, 16));
-        const fontSpec = '600 ' + fontSize + 'px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+        if (progress <= 0) return;
 
+        const fontSize = Math.round(clampNum(viewW * 0.036, 12.5, 16.5));
+        const fontSpec = '600 ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
         measureCtx.font = fontSpec;
-        const measuredW = measureCtx.measureText(DEVELOPER_CREDIT).width || (fontSize * 12);
-        const bufW = Math.ceil(clampNum(measuredW + 32, 160, viewW * 0.92));
+        const textW = measureCtx.measureText(DEVELOPER_CREDIT).width || (fontSize * 11);
+        const bufW = Math.ceil(clampNum(textW + 32, 160, viewW * 0.92));
         const bufH = Math.ceil(fontSize * 2.1);
         const pixelW = Math.ceil(bufW * pixelRatio);
         const pixelH = Math.ceil(bufH * pixelRatio);
@@ -1350,21 +1543,21 @@
         creditCtx.textAlign = 'center';
         creditCtx.textBaseline = 'middle';
 
-        creditCtx.shadowColor = 'rgba(255, 196, 148, 0.85)';
-        creditCtx.shadowBlur = 12;
-        creditCtx.fillStyle = 'rgba(241, 245, 255, 0.94)';
+        creditCtx.shadowColor = 'rgba(255, 214, 152, 0.72)';
+        creditCtx.shadowBlur = 9;
+        creditCtx.fillStyle = 'rgba(255, 248, 232, 0.94)';
         creditCtx.fillText(DEVELOPER_CREDIT, bufW * 0.5, bufH * 0.5);
 
-        const textSpan = Math.min(bufW - 16, measuredW);
-        const leftEdge = bufW * 0.5 - textSpan * 0.5 - 6;
-        const sweepX = leftEdge + (textSpan + 12) * progress;
-
         if (progress < 1) {
+          const span = Math.min(bufW - 12, textW + 14);
+          const leftEdge = bufW * 0.5 - span * 0.5;
+          const revealX = leftEdge + span * progress;
+          const feather = Math.max(12, fontSize * 0.75);
+
           creditCtx.globalCompositeOperation = 'destination-in';
-          const feather = Math.max(12, fontSize * 0.8);
           const grad = creditCtx.createLinearGradient(
-            Math.max(0, sweepX - feather), 0,
-            Math.min(bufW, sweepX + 4), 0
+            Math.max(0, revealX - feather), 0,
+            Math.min(bufW, revealX + 4), 0
           );
           grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
           grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
@@ -1452,10 +1645,8 @@
             finishTerminalNow();
           }
 
-          stepAutoSwitch(elapsedMs, nowEpoch);
-
           drawNightSkyAndUpperClouds(nowEpoch);
-          drawPortraitWithBlossomEntrance(elapsedMs, nowEpoch);
+          drawPortraitWithBlossomEntrance(elapsedMs, nowEpoch, dtScale);
           drawLowerCloudBank(nowEpoch);
           drawCenteredNameReveal(elapsedMs, nowEpoch);
           drawRomanticLinesBelowName(elapsedMs, nowEpoch);
@@ -1475,13 +1666,6 @@
       function replayAnimation() {
         cycleStartTime = Date.now();
         prevFrameTime = cycleStartTime;
-        currentPhotoIndex = 0;
-        prevPhotoIndex = 0;
-        slideTransitionStartMs = 0;
-        lastAutoSwitchAnchorMs = cycleStartTime;
-        isDraggingGallery = false;
-        dragOffsetX = 0;
-        dragHasMoved = false;
         hintShownOnce = false;
         touchHintPill.classList.remove('visible');
         sparkles = [];
@@ -1501,111 +1685,124 @@
         }
       }
 
-      function beginGalleryDrag(clientX, clientY) {
-        if (!terminalFinished) return;
-        if (checkPaginationDotClick(clientX, clientY)) return;
+      function evaluateSwipeOrSideTap(endX, endY, durationMs) {
+        if (!terminalFinished || slideRecords.length <= 1) return;
+        const dx = endX - gestureStartX;
+        const dy = endY - gestureStartY;
+        const absDx = Math.abs(dx);
+        const absDy = Math.abs(dy);
 
-        const available = getLoadedPhotos();
-        if (available.length <= 1) return;
-
-        lastAutoSwitchAnchorMs = Date.now();
-        isDraggingGallery = true;
-        dragStartX = clientX;
-        dragStartY = clientY;
-        dragOffsetX = 0;
-        dragHasMoved = false;
-      }
-
-      function updateGalleryDrag(clientX, clientY) {
-        if (!isDraggingGallery) return;
-        const dx = clientX - dragStartX;
-        const dy = clientY - dragStartY;
-        if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
-          dragHasMoved = true;
-        }
-        dragOffsetX = dx;
-      }
-
-      function endGalleryDrag(clientX, clientY) {
-        if (!isDraggingGallery) return;
-        const finalDx = (typeof clientX === 'number') ? (clientX - dragStartX) : dragOffsetX;
-        const swipeThreshold = clampNum(portraitBox.w * 0.16, 26, 52);
-
-        if (Math.abs(finalDx) >= swipeThreshold) {
-          if (finalDx < 0) {
-            goToPhotoSlide(currentPhotoIndex + 1, 1, false);
+        // Horizontal swipe/drag anywhere on sky or portrait
+        if (absDx > 32 && absDx > absDy * 0.8 && durationMs < 1200) {
+          suppressNextClickOnce = true;
+          if (dx < 0) {
+            switchToSlide(activeSlideIdx + 1, 1, false);
           } else {
-            goToPhotoSlide(currentPhotoIndex - 1, -1, false);
+            switchToSlide(activeSlideIdx - 1, -1, false);
           }
-        } else if (!dragHasMoved && typeof clientX === 'number' && typeof clientY === 'number') {
-          if (isPointNearPortrait(clientX, clientY)) {
-            const portraitMidX = portraitBox.x + portraitBox.w * 0.5;
-            if (clientX < portraitMidX) {
-              goToPhotoSlide(currentPhotoIndex - 1, -1, false);
-            } else {
-              goToPhotoSlide(currentPhotoIndex + 1, 1, false);
-            }
-          }
+          return;
         }
 
-        lastAutoSwitchAnchorMs = Date.now();
-        isDraggingGallery = false;
-        dragOffsetX = 0;
-        dragHasMoved = false;
+        // Left/right tap on portrait box to step backward/forward
+        const inPortraitArea = (
+          endX >= portraitBox.x - 14 &&
+          endX <= portraitBox.x + portraitBox.w + 14 &&
+          endY >= portraitBox.y - 12 &&
+          endY <= portraitBox.y + portraitBox.h + 18
+        );
+        if (inPortraitArea && absDx < 16 && absDy < 16) {
+          const midX = portraitBox.x + portraitBox.w * 0.5;
+          if (endX >= midX) {
+            switchToSlide(activeSlideIdx + 1, 1, false);
+          } else {
+            switchToSlide(activeSlideIdx - 1, -1, false);
+          }
+        }
       }
 
-      // Event listeners for resize, replay, tap-to-skip, gallery swipe/tap, and sparkles
+      // Event listeners for resize, replay, sound toggle, tap-to-skip, swipe/tap, and sparkles
       window.addEventListener('resize', handleResize);
-      replayBtn.addEventListener('click', replayAnimation);
+
+      replayBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        unlockMusicOnFirstGesture();
+        replayAnimation();
+      });
+
+      soundToggleBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        toggleMusicMute();
+      });
 
       terminalOverlay.addEventListener('click', function () {
+        unlockMusicOnFirstGesture();
         finishTerminalNow();
       });
 
+      window.addEventListener('keydown', function () {
+        unlockMusicOnFirstGesture();
+      }, { passive: true });
+
+      skyCanvas.addEventListener('click', function () {
+        unlockMusicOnFirstGesture();
+        if (suppressNextClickOnce) {
+          suppressNextClickOnce = false;
+        }
+      });
+
       skyCanvas.addEventListener('pointermove', function (e) {
-        updateGalleryDrag(e.clientX, e.clientY);
         emitPointerSparkles(e.clientX, e.clientY, 2);
       });
 
       skyCanvas.addEventListener('pointerdown', function (e) {
-        beginGalleryDrag(e.clientX, e.clientY);
+        unlockMusicOnFirstGesture();
+        pointerDownActive = true;
+        gestureStartX = e.clientX;
+        gestureStartY = e.clientY;
+        gestureStartAt = Date.now();
         emitPointerSparkles(e.clientX, e.clientY, 4);
       });
 
       skyCanvas.addEventListener('pointerup', function (e) {
-        endGalleryDrag(e.clientX, e.clientY);
-      });
-
-      skyCanvas.addEventListener('pointercancel', function () {
-        lastAutoSwitchAnchorMs = Date.now();
-        isDraggingGallery = false;
-        dragOffsetX = 0;
-        dragHasMoved = false;
+        if (!pointerDownActive) return;
+        const dur = Date.now() - gestureStartAt;
+        pointerDownActive = false;
+        evaluateSwipeOrSideTap(e.clientX, e.clientY, dur);
       });
 
       skyCanvas.addEventListener('touchmove', function (e) {
         if (e.touches && e.touches.length > 0) {
-          const touch = e.touches[0];
-          updateGalleryDrag(touch.clientX, touch.clientY);
-          emitPointerSparkles(touch.clientX, touch.clientY, 2);
+          const t = e.touches[0];
+          emitPointerSparkles(t.clientX, t.clientY, 2);
         }
       }, { passive: true });
 
       skyCanvas.addEventListener('touchstart', function (e) {
+        unlockMusicOnFirstGesture();
         if (e.touches && e.touches.length > 0) {
-          const touch = e.touches[0];
-          beginGalleryDrag(touch.clientX, touch.clientY);
-          emitPointerSparkles(touch.clientX, touch.clientY, 4);
+          const t = e.touches[0];
+          pointerDownActive = true;
+          gestureStartX = t.clientX;
+          gestureStartY = t.clientY;
+          gestureStartAt = Date.now();
+          emitPointerSparkles(t.clientX, t.clientY, 4);
         }
       }, { passive: true });
 
       skyCanvas.addEventListener('touchend', function (e) {
-        const touch = (e.changedTouches && e.changedTouches.length > 0) ? e.changedTouches[0] : null;
-        endGalleryDrag(touch ? touch.clientX : undefined, touch ? touch.clientY : undefined);
+        if (!pointerDownActive) return;
+        const touch = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0] : null;
+        const dur = Date.now() - gestureStartAt;
+        pointerDownActive = false;
+        if (touch) {
+          evaluateSwipeOrSideTap(touch.clientX, touch.clientY, dur);
+        }
       }, { passive: true });
 
-      // Initialize viewport, multi-photo loader, terminal intro, and frame loop
+      // Initialize dots, viewport, music autoplay attempt, 5 photo slides, terminal intro, and frame loop
+      buildGalleryDots();
       handleResize();
+      tryAutoplayMusic();
       beginPhotoLoad();
       startTerminalIntro();
       requestAnimationFrame(renderFrame);
